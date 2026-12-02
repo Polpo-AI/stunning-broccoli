@@ -4,7 +4,7 @@ import Image from 'next/image';
 import PolpoIcon from '@/components/landing/PolpoIcon';
 import { RESEARCH_PRIVACY_VERSION } from '@/lib/research/privacy';
 import { useEffect, useRef, useState } from 'react';
-import { type Answers, type Audience, type Field, type Texts, compactAnswers, isScreenedOut, otherTextId, OTHER_TEXT_MAX, questions, relevantTexts, surveyVersion, toggle, updateAnswer, validQuestion } from '@/lib/research/questions';
+import { type Answers, type Audience, type Field, type Texts, ageBandOf, compactAnswers, isScreenedOut, isUnderAge, otherTextId, OTHER_TEXT_MAX, questions, relevantTexts, surveyVersion, toggle, updateAnswer, validQuestion } from '@/lib/research/questions';
 
 type Screen = 'intro' | 'questions' | 'review' | 'contact' | 'done' | 'screened';
 function Choices({ field, values, onChange, text, onText }: { field: Field; values: string[]; onChange: (values: string[]) => void; text: string; onText: (value: string) => void }) {
@@ -31,8 +31,9 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
   const [answers, setAnswers] = useState<Answers>({});
   const [detail, setDetail] = useState('');
   const [texts, setTexts] = useState<Texts>({});
-  const [ageBand, setAgeBand] = useState('');
-  const ageConfirmed = ['14_17', '18_plus'].includes(ageBand);
+  // Clubs choose the age band before starting; players answer Q12 at the end.
+  const [clubAgeBand, setAgeBand] = useState('');
+  const [screenedForAge, setScreenedForAge] = useState(false);
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [receipts, setReceipts] = useState<{purpose: string; code: string}[]>([]);
   const [error, setError] = useState('');
@@ -56,6 +57,8 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
     if (advanceTimer.current !== null) clearTimeout(advanceTimer.current);
   }, []);
   const isPlayer = audience === 'giocatori';
+  const ageBand = isPlayer ? ageBandOf(answers) ?? '' : clubAgeBand;
+  const ageConfirmed = ['14_17', '18_plus'].includes(ageBand);
   const allQuestions = questions(audience, answers);
   const question = allQuestions[step];
   const total = allQuestions.length;
@@ -84,13 +87,13 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
     return () => cancelAnimationFrame(frame);
   }, [screen, step]);
   function navigate(next: Screen) { clearAdvance(); setError(''); setScreen(next); }
-  function reset() { setReceipts([]); setAnswers({}); setDetail(''); setTexts({}); setContactPhone(''); setContactName(''); setAgeBand(''); setConsentAccepted(false); setStep(0); setResponseSaved(false); setContactEmail(''); setResearchContact(false); setContactSaved(false); setSubmissionKey(''); setContactKey(''); navigate('intro'); }
+  function reset() { setScreenedForAge(false); setReceipts([]); setAnswers({}); setDetail(''); setTexts({}); setContactPhone(''); setContactName(''); setAgeBand(''); setConsentAccepted(false); setStep(0); setResponseSaved(false); setContactEmail(''); setResearchContact(false); setContactSaved(false); setSubmissionKey(''); setContactKey(''); navigate('intro'); }
   function finish() { setAnswers({}); setDetail(''); setTexts({}); setContactPhone(''); setContactName(''); setAgeBand(''); setConsentAccepted(false); setContactEmail(''); setResearchContact(false); setContactKey(''); navigate('done'); }
   function next() {
     clearAdvance();
     if (!validQuestion(question, answers)) { setError('Scegli una risposta per ogni gruppo.'); return; }
     setError('');
-    if (isPlayer && isScreenedOut(answers)) { navigate('screened'); return; }
+    if (isPlayer && isScreenedOut(answers)) { setScreenedForAge(isUnderAge(answers)); setAnswers({}); setTexts({}); navigate('screened'); return; }
     if (step >= last) navigate('review'); else setStep(step + 1);
   }
   function choose(field: Field, values: string[]) {
@@ -107,7 +110,7 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
     const lastStep = questions(audience, updated).length - 1;
     advanceTimer.current = setTimeout(() => {
       advanceTimer.current = null;
-      if (screened) { setAnswers({}); navigate('screened'); }
+      if (screened) { setScreenedForAge(isUnderAge(updated)); setAnswers({}); setTexts({}); navigate('screened'); }
       else if (step >= lastStep) navigate('review');
       else setStep(current => current === step ? current + 1 : current);
     }, 250);
@@ -158,10 +161,12 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
           <h1 ref={title} tabIndex={-1}>{isPlayer ? <>La tua prossima partita.<br /><em>Come ci arrivi?</em></> : <>La vita del circolo.<br /><em>Vista da dentro.</em></>}</h1>
           <p className="research-lead">{isPlayer ? 'Stiamo studiando come vengono organizzate le partite e le prenotazioni di padel e tennis. Ci interessano le tue esperienze reali, anche quando tutto funziona bene. Compilazione volontaria; non stiamo vendendo un servizio.' : 'Raccontaci come gestite prenotazioni, comunicazioni e attività quotidiane. Ci interessa anche ciò che funziona già bene.'}</p>
           <p className="research-meta">{isPlayer ? '14 domande · circa 3–4' : '7 domande · circa 4'} minuti · contatto facoltativo separato</p>
-          <label className="research-age-check">La tua fascia di età <select aria-label="Fascia di età" value={ageBand} onChange={event => setAgeBand(event.target.value)}><option value="">Scegli</option><option value="under_14">Meno di 14 anni</option><option value="14_17">14–17 anni</option><option value="18_plus">18 anni o più</option></select></label>
-          {ageBand === 'under_14' && <p role="alert">Per questa ricerca devi avere almeno 14 anni. Non inviare dati.</p>}
-          <p className="research-age-note">La fascia di età è conservata solo nella prova del consenso. Per partecipare devi avere almeno 14 anni.</p>
-          <button className="research-primary research-start" disabled={!ageConfirmed} onClick={() => navigate('questions')}>{collectionEnabled ? 'Inizia la ricerca' : 'Prova la survey'} <PolpoIcon name="outward" /></button>
+          {isPlayer ? <p className="research-age-note">Per partecipare devi avere almeno 14 anni: la fascia d’età è chiesta alla fine del questionario.</p> : <>
+            <label className="research-age-check">La tua fascia di età <select aria-label="Fascia di età" value={clubAgeBand} onChange={event => setAgeBand(event.target.value)}><option value="">Scegli</option><option value="under_14">Meno di 14 anni</option><option value="14_17">14–17 anni</option><option value="18_plus">18 anni o più</option></select></label>
+            {clubAgeBand === 'under_14' && <p role="alert">Per questa ricerca devi avere almeno 14 anni. Non inviare dati.</p>}
+            <p className="research-age-note">La fascia di età è conservata solo nella prova del consenso. Per partecipare devi avere almeno 14 anni.</p>
+          </>}
+          <button className="research-primary research-start" disabled={!isPlayer && !ageConfirmed} onClick={() => navigate('questions')}>{collectionEnabled ? 'Inizia la ricerca' : 'Prova la survey'} <PolpoIcon name="outward" /></button>
           <p className="research-fine">{collectionEnabled ? 'La partecipazione non richiede un recapito. Le risposte vengono inviate solo dopo il riepilogo e un tuo invio esplicito.' : 'Questa è una prova privata. Usa risposte fittizie: rimangono nella memoria di questa pagina, senza invio o salvataggio. Ricaricando o uscendo dalla pagina le perdi.'}</p>
           {collectionEnabled && <p className="research-fine"><a href="/ricerca/informativa" target="_blank" rel="noopener noreferrer">Leggi l’informativa prima di iniziare</a>.</p>}
         </div>
@@ -209,7 +214,7 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
               <div className="research-actions"><button className="research-secondary" onClick={() => navigate('review')}>Rivedi risposte</button><button className="research-primary" onClick={finish}>Termina la prova</button></div>
             </>}
           </>}
-          {screen === 'screened' && <><p className="research-eyebrow">GRAZIE</p><h1 ref={title} tabIndex={-1}>Grazie lo stesso.<br /><em>Qui ci fermiamo.</em></h1><p className="research-lead">Questa ricerca riguarda chi ha giocato o seguito lezioni di padel o tennis negli ultimi 3 mesi. Non abbiamo inviato né salvato nessuna risposta.</p><button className="research-primary" onClick={reset}>Chiudi</button></>}
+          {screen === 'screened' && <><p className="research-eyebrow">GRAZIE</p><h1 ref={title} tabIndex={-1}>Grazie lo stesso.<br /><em>Qui ci fermiamo.</em></h1><p className="research-lead">{screenedForAge ? 'Per partecipare a questa ricerca devi avere almeno 14 anni. Non abbiamo inviato né salvato nessuna risposta.' : 'Questa ricerca riguarda chi ha giocato o seguito lezioni di padel o tennis negli ultimi 3 mesi. Non abbiamo inviato né salvato nessuna risposta.'}</p><button className="research-primary" onClick={reset}>Chiudi</button></>}
           {screen === 'done' && <><p className="research-eyebrow">{responseSaved ? 'RICERCA COMPLETATA' : 'PROVA COMPLETATA'}</p><h1 ref={title} tabIndex={-1}>{responseSaved ? <>Grazie.<br /><em>La tua voce conta.</em></> : <>Grazie per la prova.<br /><em>Qui ci fermiamo.</em></>}</h1><p className="research-lead">{responseSaved ? 'Le risposte sono state salvate. Il recapito è stato gestito separatamente solo se lo hai richiesto.' : 'Nessun dato è stato inviato. Le risposte della prova sono state cancellate dalla memoria della pagina.'}</p><button className="research-primary" onClick={reset}>{responseSaved ? 'Chiudi' : 'Prova di nuovo ↗'}</button></>}
         </div>
       </div>}

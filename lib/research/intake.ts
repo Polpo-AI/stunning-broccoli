@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { isIP } from 'node:net';
-import { surveyVersion, validAnswerSet, type Answers, type Audience, type Texts } from './questions';
+import { ageBandOf, surveyVersion, validAnswerSet, type Answers, type Audience, type Texts } from './questions';
 import { RESEARCH_PRIVACY_VERSION, type ResearchConfig } from './server-config';
 
 type Receipt = { code: 'accepted' | 'duplicate' | 'conflict' | 'rate_limited'; response_id?: string };
@@ -74,7 +74,9 @@ export function createResearchIntake(config: ResearchConfig, store: ResearchStor
       }
       if (!audienceOk || !validObject(body, keys, required) || typeof body.idempotencyKey !== 'string' || !UUID.test(body.idempotencyKey) ||
           body.ageConfirmed !== true || !['14_17', '18_plus'].includes(String(body.ageBand)) || body.consentAccepted !== true || body.privacyVersion !== RESEARCH_PRIVACY_VERSION || body.website !== '' || (body.detail !== undefined && typeof body.detail !== 'string') ||
-          !validAnswerSet(body.audience as Audience, body.answers, body.detail, body.texts)) {
+          !validAnswerSet(body.audience as Audience, body.answers, body.detail, body.texts) ||
+          // Players state their age band in Q12: the consent band must match it.
+          (body.audience === 'giocatori' && body.ageBand !== ageBandOf(body.answers as Answers))) {
         return reply(422, { code: 'invalid_fields', message: 'Conferma la fascia di età, il consenso e controlla le risposte.' });
       }
       const detail = typeof body.detail === 'string' && body.detail.trim() ? body.detail.trim() : null;
