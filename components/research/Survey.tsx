@@ -183,7 +183,7 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
             {isPlayer && step === 0 && <div className="research-welcome">
               <p className="research-eyebrow">IL PUNTO DI VISTA DI CHI GIOCA</p>
               <p className="research-lead">Stiamo studiando come vengono organizzate le partite e le prenotazioni di padel e tennis. Ci interessano le tue esperienze reali, anche quando tutto funziona bene.</p>
-              <p className="research-incentive">Se sei maggiorenne e alla fine accetti un breve colloquio, potresti ricevere sconti nei circoli che frequenti: ci stiamo lavorando, non è ancora garantito.</p>
+              <p className="research-incentive">Potresti ricevere sconti nei circoli che frequenti: chiedi al tuo circolo se ci sono promozioni per chi risponde.</p>
               <p className="research-fine">Circa 3–4 minuti. Per partecipare devi avere almeno 14 anni: la fascia d’età è chiesta alla fine. {collectionEnabled ? <>Le risposte vengono inviate solo dopo il riepilogo e un tuo invio esplicito. <a href="/ricerca/informativa" target="_blank" rel="noopener noreferrer">Leggi l’informativa</a>.</> : 'Questa è una prova privata: usa risposte fittizie, non vengono inviate né salvate.'}</p>
             </div>}
             {progress?.label && <div className="research-progress-label"><span>Domanda {step + 1} di {total}</span><span>{Math.round(step / total * 100)}% del percorso</span></div>}
@@ -207,7 +207,7 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
           {screen === 'contact' && <>
             <p className="research-eyebrow">FUORI DAL QUESTIONARIO · FACOLTATIVO</p><h1 ref={title} tabIndex={-1}>{isPlayer ? <>Grazie per le risposte.<br /><em>Ci racconti di più?</em></> : <>Restare in contatto?<br /><em>Sceglierai tu.</em></>}</h1>
             <p className="research-hint">{collectionEnabled && responseSaved ? 'Le risposte sono state salvate. ' : ''}{isPlayer ? 'Se vuoi, puoi lasciare un recapito per un colloquio di ricerca di circa 15 minuti. Non è obbligatorio per inviare il questionario.' : 'Se vuoi essere ricontattato per questa ricerca, puoi lasciare un recapito facoltativo, archiviato separatamente.'}</p>
-            {isPlayer && adult && <p className="research-incentive">Se partecipi al colloquio, potresti ricevere sconti nei circoli che frequenti: ci stiamo lavorando, non è ancora garantito.</p>}
+            {isPlayer && adult && <p className="research-incentive">Potresti ricevere sconti nei circoli che frequenti: chiedi al tuo circolo se ci sono promozioni per chi risponde o partecipa al colloquio.</p>}
             {!adult ? <><p className="research-fine">Il ricontatto è riservato ai maggiorenni: per chi ha 14–17 anni non raccogliamo recapiti.</p><div className="research-actions"><span /><button className="research-primary" onClick={finish}>Termina</button></div></> : collectionEnabled ? <form onSubmit={saveContact}><fieldset className="research-contact"><legend>Contatto facoltativo, separato dalle risposte</legend>
               <label><input type="checkbox" disabled={contactSaved || contactSending} checked={researchContact} onChange={event => { setResearchContact(event.target.checked); setContactKey(''); }} /> Desidero essere ricontattato/a per un breve colloquio di ricerca. Acconsento al trattamento dei recapiti che indico per organizzare il colloquio{isPlayer ? ' e per ricevere l’eventuale sconto' : ''}; posso revocare il consenso in qualsiasi momento.</label>
               {researchContact && <>
