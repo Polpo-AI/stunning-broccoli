@@ -384,3 +384,26 @@ test('v5 migration is additive and keeps the deployed RPC signatures', () => {
   assert.match(sql, /grant execute on function public\.research_submit_response\(text,text,jsonb,jsonb,text,text,text,text,text,text\) to service_role/);
   assert.match(sql, /grant execute on function public\.research_submit_contact\(text,text,text,boolean,boolean,text,text,text,text,text\) to service_role/);
 });
+
+test('players open on the first question without the question count; clubs keep the intro', () => {
+  assert.equal(q.startScreen('giocatori'), 'questions');
+  assert.equal(q.startScreen('circoli'), 'intro');
+  assert.equal(q.showsQuestionCount('giocatori'), false);
+  assert.equal(q.showsQuestionCount('circoli'), true);
+  const survey = fs.readFileSync('components/research/Survey.tsx', 'utf8');
+  // The component takes its first screen from the helper and "Ricomincia" goes back there.
+  assert.match(survey, /useState<Screen>\(startScreen\)/);
+  assert.match(survey, /navigate\(startScreen\); \}/);
+  // No focus or scroll jump on page load when the page opens on a question.
+  assert.match(survey, /skipFocus = useRef\(audience === 'giocatori'\)/);
+  assert.match(survey, /if \(skipFocus\.current\) \{ skipFocus\.current = false; return; \}/);
+  // The player welcome keeps the age notice, the privacy link and the not-guaranteed discount, without the question count.
+  const welcome = survey.slice(survey.indexOf('research-welcome'), survey.indexOf('research-progress-label'));
+  assert.match(welcome, /almeno 14 anni/);
+  assert.match(welcome, /\/ricerca\/informativa/);
+  assert.match(welcome, /non è ancora garantito/);
+  assert.doesNotMatch(welcome, /domande|\{total\}|Compilazione volontaria/);
+  // Clubs still choose the age band before starting.
+  assert.match(survey, /disabled=\{!isPlayer && !ageConfirmed\}/);
+});
+

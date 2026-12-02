@@ -4,7 +4,7 @@ import Image from 'next/image';
 import PolpoIcon from '@/components/landing/PolpoIcon';
 import { RESEARCH_PRIVACY_VERSION } from '@/lib/research/privacy';
 import { useEffect, useRef, useState } from 'react';
-import { type Answers, type Audience, type Field, type Texts, ageBandOf, compactAnswers, isScreenedOut, isUnderAge, otherTextId, OTHER_TEXT_MAX, questions, relevantTexts, surveyVersion, toggle, updateAnswer, validQuestion } from '@/lib/research/questions';
+import { type Answers, type Audience, type Field, type Texts, ageBandOf, compactAnswers, isScreenedOut, showsQuestionCount, startScreen as firstScreen, isUnderAge, otherTextId, OTHER_TEXT_MAX, questions, relevantTexts, surveyVersion, toggle, updateAnswer, validQuestion } from '@/lib/research/questions';
 
 type Screen = 'intro' | 'questions' | 'review' | 'contact' | 'done' | 'screened';
 function Choices({ field, values, onChange, text, onText }: { field: Field; values: string[]; onChange: (values: string[]) => void; text: string; onText: (value: string) => void }) {
@@ -26,8 +26,7 @@ function Choices({ field, values, onChange, text, onText }: { field: Field; valu
 }
 
 export default function Survey({ audience, collectionEnabled = false }: { audience: Audience; collectionEnabled?: boolean }) {
-  // Players start straight from the first question; clubs keep the intro with the age check.
-  const startScreen: Screen = audience === 'giocatori' ? 'questions' : 'intro';
+    const startScreen: Screen = firstScreen(audience);
   const [screen, setScreen] = useState<Screen>(startScreen);
   // Do not steal focus or scroll on page load when the page opens on a question.
   const skipFocus = useRef(audience === 'giocatori');
@@ -186,7 +185,7 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
               <p className="research-incentive">Se sei maggiorenne e alla fine accetti un breve colloquio, potresti ricevere sconti nei circoli che frequenti: ci stiamo lavorando, non è ancora garantito.</p>
               <p className="research-fine">Circa 3–4 minuti. Per partecipare devi avere almeno 14 anni: la fascia d’età è chiesta alla fine. {collectionEnabled ? <>Le risposte vengono inviate solo dopo il riepilogo e un tuo invio esplicito. <a href="/ricerca/informativa" target="_blank" rel="noopener noreferrer">Leggi l’informativa</a>.</> : 'Questa è una prova privata: usa risposte fittizie, non vengono inviate né salvate.'}</p>
             </div>}
-            <div className="research-progress-label">{/* Players are not told how many questions there are. */}<span>{isPlayer ? '' : `Domanda ${step + 1} di ${total}`}</span><span>{Math.round(step / total * 100)}% del percorso</span></div>
+            <div className="research-progress-label"><span>{showsQuestionCount(audience) ? `Domanda ${step + 1} di ${total}` : ''}</span><span>{Math.round(step / total * 100)}% del percorso</span></div>
             <progress value={step} max={total} aria-label="Domande completate" />
             <h1 ref={title} tabIndex={-1}>{question.title}</h1><p className="research-hint" id="question-hint">{question.hint}</p>
             <form onSubmit={event => { event.preventDefault(); next(); }} aria-describedby="question-hint">
@@ -197,7 +196,7 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
             </form>
           </>}
           {screen === 'review' && <>
-            <p className="research-eyebrow">{isPlayer ? 'RIEPILOGO' : `${total} DI ${total} · RIEPILOGO LOCALE`}</p><h1 ref={title} tabIndex={-1}>Tutto come volevi?</h1><p className="research-hint">Puoi correggere le scelte. Nessuna risposta è stata inviata.</p>
+            <p className="research-eyebrow">{showsQuestionCount(audience) ? `${total} DI ${total} · RIEPILOGO LOCALE` : 'RIEPILOGO'}</p><h1 ref={title} tabIndex={-1}>Tutto come volevi?</h1><p className="research-hint">Puoi correggere le scelte. Nessuna risposta è stata inviata.</p>
             <ol className="research-review">{allQuestions.map((item, index) => <li key={item.number}><div><h2>{index + 1}. {item.title}</h2>{item.fields.map(field => <p key={field.id}><strong>{field.label}: </strong>{(answers[field.id] ?? []).map(value => field.options.find(option => option.value === value)?.label).filter(Boolean).join('; ') || (field.optional ? 'Nessuna risposta' : 'Da completare')}{field.other && answers[field.id]?.includes(field.other) && texts[otherTextId(field.id)]?.trim() ? ` (${texts[otherTextId(field.id)].trim()})` : ''}</p>)}{item.text && <p><strong>{item.text.label}: </strong>{texts[item.text.id]?.trim() || 'Nessuna risposta'}</p>}{item.detail && detail && <p>{detail}</p>}</div><button aria-label={`Modifica domanda ${index + 1}`} onClick={() => { setStep(index); navigate('questions'); }}>Modifica</button></li>)}</ol>
             {!isPlayer && <label className="research-detail">Vuoi aggiungere un dettaglio alla priorità indicata? <span>(facoltativo, massimo 300 caratteri)</span><textarea maxLength={300} rows={3} value={detail} onChange={event => { setDetail(event.target.value); setSubmissionKey(''); }} placeholder="Cosa miglioreresti o manterresti? Senza nomi, recapiti o dati di altre persone." /><small>{detail.length}/300 · Evita nomi e informazioni identificative.</small></label>}
             {collectionEnabled && <label className="research-age-check"><input type="checkbox" checked={consentAccepted} onChange={event => setConsentAccepted(event.target.checked)} /><span>Ho letto l’<a href="/ricerca/informativa" target="_blank" rel="noopener noreferrer">informativa</a> e acconsento al trattamento delle risposte per questa ricerca. Posso revocare il consenso con il codice ricevuto. Nessun marketing.</span></label>}
