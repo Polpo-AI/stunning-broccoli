@@ -1,5 +1,7 @@
 > Documento storico del 5 novembre. Per lo stato corrente vedere `docs/launch-readiness/REPORT.md`, l’informativa `/ricerca/informativa` e [consultazione risultati](RESULTS.md). Le approvazioni privacy successive sono registrate nel report.
 
+> **Versione in vigore: `padel-research-privacy-v2` (2 dicembre 2026, bozza in revisione con la PR #49).** Il testo pubblicato è solo quello di `app/ricerca/informativa/page.tsx`; questa bozza storica non va usata come informativa. Rispetto alla v1, la v2: estende la ricerca a padel e tennis; aggiunge per i giocatori fascia d’età, sesso e quartiere o comune di residenza (facoltativi, mai l’indirizzo) e brevi campi liberi «Altro» fino a 120 caratteri, conservati fuori dalla vista statistica; consente il ricontatto con email oppure telefono e nome facoltativo, solo ai maggiorenni (i 14–17 anni rispondono ma non lasciano recapiti); annuncia un possibile sconto nei circoli per chi svolge il colloquio (al 2/12/2026 non ci sono ancora accordi con i circoli, quindi non è garantito), comunicato con lo stesso recapito, senza marketing né comunicazione del recapito ai circoli.
+
 # Informativa privacy — ricerca Padel (DRAFT)
 
 **Bozza per revisione, non approvata e non pubblicabile.** La raccolta pubblica resta disabilitata. Prima dell’uso il titolare deve confermare le informazioni contrassegnate come da verificare e approvare finalità, basi giuridiche, fornitori, conservazione e testo finale. Questa bozza riguarda solo la survey Padel e non sostituisce l’informativa di altri servizi Polpo AI.
