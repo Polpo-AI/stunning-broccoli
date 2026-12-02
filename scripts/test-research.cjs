@@ -32,7 +32,7 @@ const intake = require('../lib/research/intake.ts');
 const serverConfig = require('../lib/research/server-config.ts');
 
 function validPlayerAnswers() {
-  return { frequency: ['monthly'], group: ['friends'], channel: ['friends'], ease: ['3'], failures: ['1'], obstacle: ['courts'], aiActions: ['draft', 'confirm_booking'] };
+  return { sport: ['padel'], booker: ['me'], bookingChannel: ['chat'], changes: ['1'], sameChannel: ['yes'], notices: ['both'], difficulties: ['late_reply', 'unavailable'], absence: ['told_players'], coordination: ['group_chat'], discovery: ['friends'], features: ['availability', 'reminder'] };
 }
 function validClubAnswers() {
   return { role: ['manager'], courts: ['3_5'], tools: ['none'], problems: ['none'], mainActivity: ['na'], activeHours: ['na'], incidents: ['na'], satisfaction: ['3'], priority: ['none'], interest: ['no'] };
@@ -47,42 +47,69 @@ function request(url, body, options = {}) {
   return new Request(url || 'https://polpo-ai.com/api/research/test', { method: 'POST', headers: { Origin: 'https://polpo-ai.com', 'Content-Type': 'application/json', 'x-forwarded-for': '203.0.113.20', ...options.headers }, body: bytes });
 }
 function idempotencyKey() { return 'b8e6e450-7278-4a3e-95b0-8d2a4047623b'; }
-test('both audiences have seven questions and every offered choice validates', () => {
+test('club survey keeps seven questions, player survey has fourteen, and every offered choice validates', () => {
+  assert.equal(q.questions('circoli', {}).length, 7);
+  assert.equal(q.questions('giocatori', {}).length, 14);
   for (const audience of ['giocatori', 'circoli']) {
-    const questions = q.questions(audience, {});
-    assert.equal(questions.length, 7);
-    for (const question of questions) {
+    for (const question of q.questions(audience, {})) {
       const answers = Object.fromEntries(question.fields.map(f => [f.id, [f.options[0].value]]));
       assert.ok(q.validQuestion(question, answers));
       for (const field of question.fields) {
         for (const option of field.options) assert.ok(q.validQuestion(question, { ...answers, [field.id]: [option.value] }));
-        assert.equal(q.validQuestion(question, { ...answers, [field.id]: [] }), false);
+        assert.equal(q.validQuestion(question, { ...answers, [field.id]: [] }), !!field.optional);
         assert.equal(q.validQuestion(question, { ...answers, [field.id]: ['invented'] }), false);
       }
     }
   }
 });
-test('friends-only excludes matchmaking obstacles and uses coordination suggestion', () => {
-  const friend = q.questions('giocatori', { group: ['friends'] });
-  const open = q.questions('giocatori', { group: ['open'] });
-  assert.ok(!friend[5].fields[0].options.some(o => o.value === 'compatibility'));
-  assert.ok(open[5].fields[0].options.some(o => o.value === 'compatibility'));
-  assert.ok(friend[6].fields[0].options.some(o => o.value === 'coordinate'));
-  const updated = q.updateAnswer({ obstacle: ['compatibility'], aiActions: ['suggest_players'] }, 'group', ['friends']);
-  assert.equal(updated.obstacle, undefined); assert.equal(updated.aiActions, undefined);
+test('player survey versions are separate from the club survey', () => {
+  assert.equal(q.surveyVersion('giocatori'), 'padel-players-v5');
+  assert.equal(q.surveyVersion('circoli'), 'padel-surveys-v4');
 });
-test('current player channel choices exclude removed booking branches and clear ease on edits', () => {
-  const question = q.questions('giocatori', {})[2];
-  assert.deepEqual(question.fields.map(f => f.id), ['channel']);
-  for (const option of question.fields[0].options) assert.ok(q.validQuestion(question, {channel: [option.value]}));
-  assert.equal(q.validQuestion(question, {channel: ['playtomic']}), false);
-  assert.equal(q.updateAnswer({ease: ['5']}, 'channel', ['app']).ease, undefined);
+test('player branches: "No" ends the survey, platform and change channel open only on their answers', () => {
+  assert.equal(q.questions('giocatori', { sport: ['no'] }).length, 1);
+  assert.equal(q.validAnswerSet('giocatori', { sport: ['no'] }), false);
+  const third = answers => q.questions('giocatori', answers)[2].fields.map(f => f.id);
+  assert.deepEqual(third({}), ['bookingChannel']);
+  assert.deepEqual(third({ bookingChannel: ['platform'] }), ['bookingChannel', 'platform']);
+  const fifth = answers => q.questions('giocatori', answers)[4].fields;
+  assert.deepEqual(fifth({ sameChannel: ['no'] }).map(f => f.id), ['sameChannel', 'changeChannel']);
+  assert.ok(fifth({ changes: ['none'] })[0].options.some(o => o.value === 'never'));
+  assert.ok(!fifth({ changes: ['2_3'] })[0].options.some(o => o.value === 'never'));
+  assert.equal(q.updateAnswer({ bookingChannel: ['platform'], platform: ['matchi'] }, 'bookingChannel', ['chat']).platform, undefined);
+  assert.equal(q.updateAnswer({ sameChannel: ['no'], changeChannel: ['chat'] }, 'sameChannel', ['yes']).changeChannel, undefined);
+  assert.equal(q.updateAnswer({ sameChannel: ['never'] }, 'changes', ['1']).sameChannel, undefined);
+  assert.deepEqual(q.updateAnswer({ sameChannel: ['never'] }, 'changes', ['none']).sameChannel, ['never']);
 });
-
-test('player ease requires one of the five currently displayed ratings', () => {
-  const question = q.questions('giocatori', {})[3];
-  for (const rating of ['1','2','3','4','5']) assert.ok(q.validQuestion(question, {ease:[rating]}));
-  for (const rating of ['na','skip']) assert.equal(q.validQuestion(question, {ease:[rating]}), false);
+test('player exclusive answers and optional questions follow the questionnaire', () => {
+  const all = q.questions('giocatori', {});
+  const byId = id => all.flatMap(item => item.fields).find(f => f.id === id);
+  assert.deepEqual(q.toggle(byId('difficulties'), ['late_reply'], 'none'), ['none']);
+  assert.deepEqual(q.toggle(byId('absence'), ['told_players', 'substitute'], 'never'), ['never']);
+  assert.deepEqual(q.toggle(byId('absence'), ['nothing'], 'substitute'), ['substitute']);
+  assert.deepEqual(q.toggle(byId('features'), ['availability'], 'none'), ['none']);
+  for (const id of ['bookingChannel', 'sameChannel', 'age', 'sex']) assert.equal(byId(id).optional, true);
+  assert.equal(all[13].text.id, 'zone');
+  assert.equal(q.validAnswerSet('giocatori', { ...validPlayerAnswers(), difficulties: ['none', 'late_reply'] }), false);
+  assert.equal(q.validAnswerSet('giocatori', { ...validPlayerAnswers(), sameChannel: ['never'] }), false);
+  const skipped = validPlayerAnswers(); delete skipped.bookingChannel; delete skipped.sameChannel;
+  assert.equal(q.validAnswerSet('giocatori', skipped), true);
+  assert.equal(q.validAnswerSet('giocatori', { ...validPlayerAnswers(), age: ['25_34'], sex: ['female'] }), true);
+  assert.equal(q.validAnswerSet('giocatori', { ...validPlayerAnswers(), age: [] }), false);
+  const missing = validPlayerAnswers(); delete missing.notices;
+  assert.equal(q.validAnswerSet('giocatori', missing), false);
+});
+test('free texts are accepted only for a selected "Altro" or the zone, trimmed and within limits', () => {
+  const answers = { ...validPlayerAnswers(), bookingChannel: ['platform'], platform: ['other'], difficulties: ['other'] };
+  assert.equal(q.validAnswerSet('giocatori', answers, undefined, { platformOther: 'Club app', difficultiesOther: 'Pagamento', zone: 'Prati' }), true);
+  assert.equal(q.validAnswerSet('giocatori', validPlayerAnswers(), undefined, { difficultiesOther: 'Pagamento' }), false);
+  assert.equal(q.validAnswerSet('giocatori', validPlayerAnswers(), undefined, { zone: 'x'.repeat(81) }), false);
+  assert.equal(q.validAnswerSet('giocatori', validPlayerAnswers(), undefined, { zone: ' Prati' }), false);
+  assert.equal(q.validAnswerSet('giocatori', validPlayerAnswers(), undefined, { zone: '' }), false);
+  assert.equal(q.validAnswerSet('giocatori', validPlayerAnswers(), undefined, { email: 'a@b.it' }), false);
+  assert.equal(q.validAnswerSet('circoli', validClubAnswers(), '', { zone: 'Prati' }), false);
+  assert.deepEqual(q.relevantTexts('giocatori', validPlayerAnswers(), { difficultiesOther: 'stale', zone: '  Ostia ' }), { zone: 'Ostia' });
+  assert.deepEqual(q.compactAnswers({ a: ['x'], b: [] }), { a: ['x'] });
 });
 
 test('max two problems, exclusive no-problem and reversible choices', () => {
@@ -119,9 +146,9 @@ test('server schema accepts current question branches and rejects unknown, missi
   assert.equal(q.validAnswerSet('giocatori', validPlayerAnswers()), true);
   assert.equal(q.validAnswerSet('circoli', validClubAnswers(), ''), true);
   assert.equal(q.validAnswerSet('giocatori', { ...validPlayerAnswers(), playtomicUse: ['matching'] }), false);
-  assert.equal(q.validAnswerSet('giocatori', { ...validPlayerAnswers(), ease: ['na'] }), false);
+  assert.equal(q.validAnswerSet('giocatori', { ...validPlayerAnswers(), platform: ['playtomic'] }), false);
   assert.equal(q.validAnswerSet('giocatori', { ...validPlayerAnswers(), bookingChannel: ['playtomic'] }), false);
-  assert.equal(q.validAnswerSet('giocatori', { ...validPlayerAnswers(), obstacle: ['players'] }), false);
+  assert.equal(q.validAnswerSet('giocatori', { ...validPlayerAnswers(), changeChannel: ['chat'] }), false);
   assert.equal(q.validAnswerSet('circoli', { ...validClubAnswers(), tools: ['none', 'whatsapp'] }), false);
   assert.equal(q.validAnswerSet('circoli', validClubAnswers(), 'x'.repeat(301)), false);
   assert.equal(q.validAnswerSet('circoli', validClubAnswers(), { text: 'no' }), false);
@@ -134,7 +161,7 @@ test('production collection gate requires project, secrets, privacy and retentio
     RESEARCH_SUPABASE_SERVICE_ROLE_KEY: 'synthetic-service-role-key-at-least-twenty',
     RESEARCH_HMAC_KEY: 'synthetic-hmac-key-at-least-thirty-two-characters',
     RESEARCH_COLLECTION_ENABLED: 'true', RESEARCH_PUBLIC_ENABLED: 'true',
-    RESEARCH_PRIVACY_APPROVED_VERSION: 'padel-research-privacy-v1', RESEARCH_RETENTION_JOB_VERIFIED: 'true',
+    RESEARCH_PRIVACY_APPROVED_VERSION: 'padel-research-privacy-v2', RESEARCH_RETENTION_JOB_VERIFIED: 'true',
   };
   assert.equal(serverConfig.readResearchConfig(approved).enabled, true);
   assert.equal(serverConfig.readResearchConfig({ ...approved, RESEARCH_LOCAL_ACTIVE_PREVIEW: '1', NODE_ENV: 'development' }).enabled, true);
@@ -151,7 +178,7 @@ test('response API stores seven answers without contact and confirms only after 
     response: async payload => { saved.push(payload); return { code: 'accepted', response_id: '11111111-1111-4111-8111-111111111111' }; },
     contact: async () => { throw new Error('unexpected contact write'); },
   });
-  const body = { audience: 'giocatori', surveyVersion: q.VERSION, answers: validPlayerAnswers(), ageConfirmed: true, ageBand: '18_plus', consentAccepted: true, privacyVersion: 'padel-research-privacy-v1', idempotencyKey: idempotencyKey(), website: '' };
+  const body = { audience: 'giocatori', surveyVersion: q.surveyVersion('giocatori'), answers: validPlayerAnswers(), ageConfirmed: true, ageBand: '18_plus', consentAccepted: true, privacyVersion: 'padel-research-privacy-v2', idempotencyKey: idempotencyKey(), website: '' };
   const response = await service.response(request('https://polpo-ai.com/api/research/responses', body));
   assert.equal(response.status, 202);
   assert.equal((await response.json()).status, 'saved');
@@ -164,12 +191,12 @@ test('response API stores seven answers without contact and confirms only after 
 test('response API rejects origin, body, version, extra fields, incomplete and invalid branches', async () => {
   let calls = 0;
   const service = intake.createResearchIntake(fakeConfig, { response: async () => { calls++; return {}; }, contact: async () => ({}) });
-  const base = { audience: 'giocatori', surveyVersion: q.VERSION, answers: validPlayerAnswers(), ageConfirmed: true, ageBand: '18_plus', consentAccepted: true, privacyVersion: 'padel-research-privacy-v1', idempotencyKey: idempotencyKey(), website: '' };
+  const base = { audience: 'giocatori', surveyVersion: q.surveyVersion('giocatori'), answers: validPlayerAnswers(), ageConfirmed: true, ageBand: '18_plus', consentAccepted: true, privacyVersion: 'padel-research-privacy-v2', idempotencyKey: idempotencyKey(), website: '' };
   assert.equal((await service.response(request('', base, { headers: { Origin: 'https://evil.example' } }))).status, 403);
   assert.equal((await service.response(request('', { ...base, extra: 1 }))).status, 422);
   assert.equal((await service.response(request('', { ...base, surveyVersion: 'padel-surveys-v1' }))).status, 422);
   assert.equal((await service.response(request('', { ...base, answers: { ...base.answers, playtomicUse: ['matching'] } }))).status, 422);
-  const incomplete = { ...base.answers }; delete incomplete.obstacle;
+  const incomplete = { ...base.answers }; delete incomplete.notices;
   assert.equal((await service.response(request('', { ...base, answers: incomplete }))).status, 422);
   assert.equal((await service.response(request('', 'x'.repeat(17 * 1024)))).status, 413);
   assert.equal((await service.response(new Request('https://polpo-ai.com/api/research/test', { method: 'POST', headers: { Origin: 'https://polpo-ai.com', 'Content-Type': 'text/plain' }, body: 'x' }))).status, 400);
@@ -181,7 +208,7 @@ test('disabled backend never calls storage; storage errors do not report success
   const disabled = intake.createResearchIntake({ ...fakeConfig, enabled: false }, { response: async () => { calls++; return {}; }, contact: async () => ({}) });
   assert.equal((await disabled.response(request('', {}))).status, 503);
   const broken = intake.createResearchIntake(fakeConfig, { response: async () => { throw new Error('synthetic db failure with private payload'); }, contact: async () => ({}) });
-  const body = { audience: 'giocatori', surveyVersion: q.VERSION, answers: validPlayerAnswers(), ageConfirmed: true, ageBand: '18_plus', consentAccepted: true, privacyVersion: 'padel-research-privacy-v1', idempotencyKey: idempotencyKey(), website: '' };
+  const body = { audience: 'giocatori', surveyVersion: q.surveyVersion('giocatori'), answers: validPlayerAnswers(), ageConfirmed: true, ageBand: '18_plus', consentAccepted: true, privacyVersion: 'padel-research-privacy-v2', idempotencyKey: idempotencyKey(), website: '' };
   const result = await broken.response(request('', body));
   assert.equal(result.status, 503);
   assert.equal((await result.text()).includes('synthetic db failure'), false);
@@ -197,10 +224,10 @@ test('duplicate retry is safe and changed payload with the same key is rejected'
     },
     contact: async () => ({}),
   });
-  const body = { audience: 'giocatori', surveyVersion: q.VERSION, answers: validPlayerAnswers(), ageConfirmed: true, ageBand: '18_plus', consentAccepted: true, privacyVersion: 'padel-research-privacy-v1', idempotencyKey: idempotencyKey(), website: '' };
+  const body = { audience: 'giocatori', surveyVersion: q.surveyVersion('giocatori'), answers: validPlayerAnswers(), ageConfirmed: true, ageBand: '18_plus', consentAccepted: true, privacyVersion: 'padel-research-privacy-v2', idempotencyKey: idempotencyKey(), website: '' };
   const a = await service.response(request('', body));
   assert.equal(a.status, 202);
-  const changed = { ...body, answers: { ...body.answers, group: ['open'] } };
+  const changed = { ...body, answers: { ...body.answers, booker: ['club'] } };
   // The fake store models the database conflict branch; input changes produce a different digest.
   const result = await service.response(request('', changed));
   assert.equal(result.status, 409);
@@ -211,12 +238,12 @@ test('rate-limit responses are explicit and do not claim a saved receipt', async
     response: async () => ({ code: 'rate_limited' }),
     contact: async () => ({ code: 'rate_limited' }),
   });
-  const responseBody = { audience: 'giocatori', surveyVersion: q.VERSION, answers: validPlayerAnswers(), ageConfirmed: true, ageBand: '18_plus', consentAccepted: true, privacyVersion: 'padel-research-privacy-v1', idempotencyKey: idempotencyKey(), website: '' };
+  const responseBody = { audience: 'giocatori', surveyVersion: q.surveyVersion('giocatori'), answers: validPlayerAnswers(), ageConfirmed: true, ageBand: '18_plus', consentAccepted: true, privacyVersion: 'padel-research-privacy-v2', idempotencyKey: idempotencyKey(), website: '' };
   const limited = await service.response(request('', responseBody));
   assert.equal(limited.status, 429);
   assert.equal(limited.headers.get('retry-after'), '900');
   assert.equal((await limited.json()).status, undefined);
-  const contactBody = { email: 'synthetic@example.test', researchContact: true, marketingOptIn: false, ageConfirmed: true, ageBand: '18_plus', consentAccepted: true, privacyVersion: 'padel-research-privacy-v1', idempotencyKey: idempotencyKey(), website: '' };
+  const contactBody = { email: 'synthetic@example.test', researchContact: true, marketingOptIn: false, ageConfirmed: true, ageBand: '18_plus', consentAccepted: true, privacyVersion: 'padel-research-privacy-v2', idempotencyKey: idempotencyKey(), website: '' };
   assert.equal((await service.contact(request('', contactBody))).status, 429);
 });
 
@@ -225,9 +252,9 @@ test('contact API requires a valid email and explicit independent purpose, and i
   const purposes = [];
   const service = intake.createResearchIntake(fakeConfig, {
     response: async () => { responseWrites++; return {}; },
-    contact: async value => { contactWrites++; purposes.push([value.research_contact, value.marketing_opt_in]); assert.equal(value.privacy_version, 'padel-research-privacy-v1'); return { code: 'accepted', contact_id: '33333333-3333-4333-8333-333333333333' }; },
+    contact: async value => { contactWrites++; purposes.push([value.research_contact, value.marketing_opt_in]); assert.equal(value.privacy_version, 'padel-research-privacy-v2'); return { code: 'accepted', contact_id: '33333333-3333-4333-8333-333333333333' }; },
   });
-  const base = { email: 'research@example.test', researchContact: true, marketingOptIn: false, ageConfirmed: true, ageBand: '18_plus', consentAccepted: true, privacyVersion: 'padel-research-privacy-v1', idempotencyKey: idempotencyKey(), website: '' };
+  const base = { email: 'research@example.test', researchContact: true, marketingOptIn: false, ageConfirmed: true, ageBand: '18_plus', consentAccepted: true, privacyVersion: 'padel-research-privacy-v2', idempotencyKey: idempotencyKey(), website: '' };
   assert.equal((await service.contact(request('', { ...base, email: 'bad' }))).status, 422);
   assert.equal((await service.contact(request('', { ...base, researchContact: false }))).status, 422);
   assert.equal((await service.contact(request('', base))).status, 202);
@@ -256,12 +283,12 @@ test('SQL migration isolates tables, enables RLS, limits grants, retains data, a
 test('consent, privacy version and supported age bands are required before any write', async () => {
   const writes = [];
   const service = intake.createResearchIntake(fakeConfig, {response: async value => { writes.push(value); return {code:'accepted', response_id:'11111111-1111-4111-8111-111111111111'}; }, contact: async () => { throw Error('unexpected'); }});
-  const base = {audience:'giocatori', surveyVersion:q.VERSION, answers:validPlayerAnswers(), ageConfirmed:true, ageBand:'14_17', consentAccepted:true, privacyVersion:'padel-research-privacy-v1', idempotencyKey:idempotencyKey(), website:''};
+  const base = {audience:'giocatori', surveyVersion:q.surveyVersion('giocatori'), answers:validPlayerAnswers(), ageConfirmed:true, ageBand:'14_17', consentAccepted:true, privacyVersion:'padel-research-privacy-v2', idempotencyKey:idempotencyKey(), website:''};
   for (const change of [{consentAccepted:false}, {ageBand:'under_14'}, {ageBand:''}, {privacyVersion:'old'}, {ageConfirmed:false}]) assert.equal((await service.response(request('',{...base,...change}))).status,422);
   assert.equal(writes.length,0);
   assert.equal((await service.response(request('',base))).status,202);
   assert.equal(writes[0].age_band,'14_17');
-  assert.equal(writes[0].privacy_version,'padel-research-privacy-v1');
+  assert.equal(writes[0].privacy_version,'padel-research-privacy-v2');
 });
 test('withdrawal validates origin and secret receipt, supports closed collection, and handles storage errors', async () => {
   const calls=[];
@@ -281,7 +308,7 @@ test('withdrawal validates origin and secret receipt, supports closed collection
 
 // Exercise the exact client contract against the real intake, rather than mocking a successful API reply.
 test('both current browser payloads persist with the same questionnaire version', async () => {
-  assert.equal(serverConfig.RESEARCH_VERSION, q.VERSION);
+  assert.equal(serverConfig.surveyVersion('giocatori'), q.surveyVersion('giocatori'));
   const saved=[];
   const service=intake.createResearchIntake(fakeConfig, {
     response:async record=>{saved.push(record);return {code:'accepted',response_id:idempotencyKey()};},
@@ -289,14 +316,55 @@ test('both current browser payloads persist with the same questionnaire version'
   });
   for (const [audience,answers] of [['giocatori',validPlayerAnswers()],['circoli',validClubAnswers()]]) {
     for (const ageBand of ['14_17','18_plus']) {
-      const body={audience,answers,surveyVersion:q.VERSION,ageBand,ageConfirmed:true,consentAccepted:true,privacyVersion:'padel-research-privacy-v1',idempotencyKey:idempotencyKey(),website:'',...(audience==='circoli'?{detail:''}:{})};
+      const body={audience,answers,surveyVersion:q.surveyVersion(audience),ageBand,ageConfirmed:true,consentAccepted:true,privacyVersion:'padel-research-privacy-v2',idempotencyKey:idempotencyKey(),website:'',...(audience==='circoli'?{detail:''}:{})};
       const response=await service.response(request('',body));
       assert.equal(response.status,202,JSON.stringify(await response.json()));
-      assert.equal(saved.at(-1).survey_version,q.VERSION);
+      assert.equal(saved.at(-1).survey_version,q.surveyVersion(audience));
       const outdated=await service.response(request('',{...body,surveyVersion:'padel-surveys-v2'}));
       assert.equal(outdated.status,422);
       assert.equal((await outdated.json()).code,'survey_version_outdated');
     }
   }
   assert.equal(saved.length,4);
+});
+
+test('player texts are stored apart from answers and enter the idempotency digest', async () => {
+  const saved = [];
+  const service = intake.createResearchIntake(fakeConfig, { response: async record => { saved.push(record); return { code: 'accepted', response_id: idempotencyKey() }; }, contact: async () => { throw Error('unexpected'); } });
+  const answers = { ...validPlayerAnswers(), difficulties: ['other'] };
+  const base = { audience: 'giocatori', surveyVersion: q.surveyVersion('giocatori'), answers, ageConfirmed: true, ageBand: '18_plus', consentAccepted: true, privacyVersion: 'padel-research-privacy-v2', idempotencyKey: idempotencyKey(), website: '' };
+  assert.equal((await service.response(request('', { ...base, texts: { difficultiesOther: 'Pagamento', zone: 'Prati' } }))).status, 202);
+  assert.deepEqual(saved[0].answer_texts, { difficultiesOther: 'Pagamento', zone: 'Prati' });
+  assert.equal(JSON.stringify(saved[0].answers).includes('Prati'), false);
+  assert.equal((await service.response(request('', base))).status, 202);
+  assert.equal(saved[1].answer_texts, null);
+  assert.notEqual(saved[0].payload_hash, saved[1].payload_hash);
+  assert.equal((await service.response(request('', { ...base, texts: { featuresOther: 'x' } }))).status, 422);
+  assert.equal((await service.response(request('', { ...base, answers: { sport: ['no'] } }))).status, 422);
+  assert.equal(saved.length, 2);
+});
+
+test('contact accepts email or phone with optional name, adults only, and never both empty', async () => {
+  const saved = [];
+  const service = intake.createResearchIntake(fakeConfig, { response: async () => { throw Error('unexpected'); }, contact: async value => { saved.push(value); return { code: 'accepted', contact_id: idempotencyKey() }; } });
+  const base = { researchContact: true, marketingOptIn: false, ageConfirmed: true, ageBand: '18_plus', consentAccepted: true, privacyVersion: 'padel-research-privacy-v2', idempotencyKey: idempotencyKey(), website: '' };
+  assert.equal((await service.contact(request('', { ...base, phone: '+39 333 123 4567', name: 'Anna' }))).status, 202);
+  assert.deepEqual([saved[0].email, saved[0].phone, saved[0].contact_name], [null, '+393331234567', 'Anna']);
+  assert.equal((await service.contact(request('', { ...base, email: 'Synthetic@Example.test' }))).status, 202);
+  assert.deepEqual([saved[1].email, saved[1].phone, saved[1].contact_name], ['synthetic@example.test', null, null]);
+  for (const change of [{}, { email: '' }, { phone: 'abc' }, { phone: '12' }, { email: 'bad' }, { email: 'a@b.it', name: 'x'.repeat(81) }, { email: 'a@b.it', ageBand: '14_17' }, { email: 'a@b.it', phone: 3331234567 }]) {
+    assert.equal((await service.contact(request('', { ...base, ...change }))).status, 422, JSON.stringify(change));
+  }
+  assert.equal(saved.length, 2);
+});
+
+test('v5 migration is additive and keeps the deployed RPC signatures', () => {
+  const sql = fs.readFileSync('supabase/migrations/20261202150000_player_survey_v5.sql', 'utf8');
+  assert.doesNotMatch(sql, /\bdrop (table|function|column|view|schema)\b|\btruncate\b|^update\b|^delete\b/im);
+  assert.match(sql, /'padel-surveys-v2', 'padel-surveys-v4', 'padel-players-v5'/);
+  assert.match(sql, /add column answer_texts jsonb/);
+  assert.match(sql, /check \(email is not null or phone is not null\)/);
+  assert.match(sql, /p_age_band is distinct from '18_plus'/);
+  assert.match(sql, /grant execute on function public\.research_submit_response\(text,text,jsonb,jsonb,text,text,text,text,text,text\) to service_role/);
+  assert.match(sql, /grant execute on function public\.research_submit_contact\(text,text,text,boolean,boolean,text,text,text,text,text\) to service_role/);
 });

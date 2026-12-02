@@ -5,8 +5,8 @@ https://supabase.com/dashboard/project/llbqoyucmvuijfobzryj/editor
 
 Nel Table Editor selezionare lo schema `research_private`:
 
-- `survey_responses`: risposte giocatori/circoli, senza email, con scadenza a 90 giorni.
-- `survey_contacts`: richieste di ricontatto separate, senza collegamento alle risposte; nessun marketing.
+- `survey_responses`: risposte giocatori/circoli, senza recapiti, con scadenza a 90 giorni. Dal 2/12/2026 i giocatori usano `padel-players-v5` (padel e tennis, 14 domande); le risposte `padel-surveys-v4` restano ma hanno domande diverse e non vanno sommate alle v5. I campi liberi facoltativi dei giocatori («Altro», zona) stanno in `answer_texts`, mai nella vista statistica.
+- `survey_contacts`: richieste di ricontatto separate, senza collegamento alle risposte; email oppure telefono, nome facoltativo, solo maggiorenni dalla v2 dell’informativa; nessun marketing.
 - `response_distribution`: distribuzione per domanda e risposta. Le celle sotto cinque partecipanti sono soppresse: una vista vuota con poche risposte è prevista.
 - `consent_evidence`: solo prova del consenso, fascia d’età e revoca; massimo 24 mesi dall’acquisizione. Non esportare insieme a risposte e recapiti.
 
@@ -24,7 +24,7 @@ select * from research_private.response_distribution
 order by survey_type, question_id, response_count desc;
 
 -- Analisi interna delle risposte, senza codici tecnici o prove di consenso.
-select survey_type, survey_version, answers, priority_detail, acquired_at, expires_at
+select survey_type, survey_version, answers, answer_texts, priority_detail, acquired_at, expires_at
 from research_private.survey_responses
 where status='active' and expires_at > now()
 order by acquired_at desc;

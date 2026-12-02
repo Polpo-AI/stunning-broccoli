@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-export { VERSION as RESEARCH_VERSION } from './questions';
+export { surveyVersion, SURVEY_VERSIONS } from './questions';
 import { RESEARCH_PRIVACY_VERSION } from './privacy';
 export { RESEARCH_PRIVACY_VERSION } from './privacy';
 export const RESEARCH_PRIVACY_STATUS: 'draft' | 'approved' = 'approved';

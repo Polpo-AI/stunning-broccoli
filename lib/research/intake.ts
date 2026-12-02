@@ -1,18 +1,21 @@
 import { createHmac } from 'node:crypto';
 import { isIP } from 'node:net';
-import { validAnswerSet, type Answers, type Audience } from './questions';
-import { RESEARCH_PRIVACY_VERSION, RESEARCH_VERSION, type ResearchConfig } from './server-config';
+import { surveyVersion, validAnswerSet, type Answers, type Audience, type Texts } from './questions';
+import { RESEARCH_PRIVACY_VERSION, type ResearchConfig } from './server-config';
 
 type Receipt = { code: 'accepted' | 'duplicate' | 'conflict' | 'rate_limited'; response_id?: string };
 type ContactReceipt = { code: 'accepted' | 'duplicate' | 'conflict' | 'rate_limited'; contact_id?: string };
 export type ResearchStore = {
-  response(input: { audience: Audience; survey_version: string; answers: Answers; priority_detail: string | null; idempotency_hash: string; payload_hash: string; ip_hash: string; age_band: '14_17' | '18_plus'; privacy_version: string }): Promise<Receipt>;
-  contact(input: { email: string; research_contact: boolean; marketing_opt_in: boolean; privacy_version: string; idempotency_hash: string; payload_hash: string; ip_hash: string; age_band: '14_17' | '18_plus' }): Promise<ContactReceipt>;
+  response(input: { audience: Audience; survey_version: string; answers: Answers; answer_texts: Texts | null; priority_detail: string | null; idempotency_hash: string; payload_hash: string; ip_hash: string; age_band: '14_17' | '18_plus'; privacy_version: string }): Promise<Receipt>;
+  contact(input: { email: string | null; phone: string | null; contact_name: string | null; research_contact: boolean; marketing_opt_in: boolean; privacy_version: string; idempotency_hash: string; payload_hash: string; ip_hash: string; age_band: '14_17' | '18_plus' }): Promise<ContactReceipt>;
 };
 
 const headers = { 'Cache-Control': 'no-store', 'Content-Type': 'application/json; charset=utf-8', 'X-Content-Type-Options': 'nosniff' };
 const reply = (status: number, body: object, extra: Record<string, string> = {}) => new Response(JSON.stringify(body), { status, headers: { ...headers, ...extra } });
 const hash = (secret: string, value: string) => createHmac('sha256', secret).update(value).digest('hex');
+const PHONE_SEPARATORS = /[\s.\-()]/g;
+const PHONE = /^\+?\d{6,15}$/;
+const CONTROL = /[\u0000-\u001F\u007F]/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 async function readJson(request: Request, maxBytes: number): Promise<unknown> {
@@ -61,24 +64,29 @@ export function createResearchIntake(config: ResearchConfig, store: ResearchStor
         const reason = (error as Error).message;
         return reply(reason === 'too_large' ? 413 : 400, { code: 'invalid_request' });
       }
-      const keys = ['audience', 'surveyVersion', 'answers', 'ageConfirmed', 'ageBand', 'consentAccepted', 'privacyVersion', 'detail', 'idempotencyKey', 'website'];
-      if (validObject(body, keys, keys.filter(key => key !== 'detail')) && body.surveyVersion !== RESEARCH_VERSION) {
+      const keys = ['audience', 'surveyVersion', 'answers', 'texts', 'ageConfirmed', 'ageBand', 'consentAccepted', 'privacyVersion', 'detail', 'idempotencyKey', 'website'];
+      const required = keys.filter(key => key !== 'detail' && key !== 'texts');
+      const fields = (body ?? {}) as Record<string, unknown>;
+      const audienceOk = validObject(body, keys, required) && (fields.audience === 'giocatori' || fields.audience === 'circoli');
+      const version = audienceOk ? surveyVersion(fields.audience as Audience) : '';
+      if (audienceOk && fields.surveyVersion !== version) {
         return reply(422, { code: 'survey_version_outdated', message: 'Il questionario è stato aggiornato. Ricarica la pagina e ricompila la ricerca prima di inviare.' });
       }
-      if (!validObject(body, keys, keys.filter(key => key !== 'detail')) || (body.audience !== 'giocatori' && body.audience !== 'circoli') ||
-          body.surveyVersion !== RESEARCH_VERSION || typeof body.idempotencyKey !== 'string' || !UUID.test(body.idempotencyKey) ||
+      if (!audienceOk || !validObject(body, keys, required) || typeof body.idempotencyKey !== 'string' || !UUID.test(body.idempotencyKey) ||
           body.ageConfirmed !== true || !['14_17', '18_plus'].includes(String(body.ageBand)) || body.consentAccepted !== true || body.privacyVersion !== RESEARCH_PRIVACY_VERSION || body.website !== '' || (body.detail !== undefined && typeof body.detail !== 'string') ||
-          !validAnswerSet(body.audience as Audience, body.answers, body.detail)) {
+          !validAnswerSet(body.audience as Audience, body.answers, body.detail, body.texts)) {
         return reply(422, { code: 'invalid_fields', message: 'Conferma la fascia di età, il consenso e controlla le risposte.' });
       }
       const detail = typeof body.detail === 'string' && body.detail.trim() ? body.detail.trim() : null;
+      const texts = body.texts && Object.keys(body.texts as Texts).length ? body.texts as Texts : null;
       const record = {
         audience: body.audience as Audience,
-        survey_version: RESEARCH_VERSION,
+        survey_version: version,
         answers: body.answers as Answers,
+        answer_texts: texts,
         priority_detail: detail,
         idempotency_hash: hash(config.hmacKey, `response:${body.idempotencyKey.toLowerCase()}`),
-        payload_hash: hash(config.hmacKey, JSON.stringify({ audience: body.audience, version: RESEARCH_VERSION, ageBand: body.ageBand, privacyVersion: RESEARCH_PRIVACY_VERSION, answers: body.answers, detail })),
+        payload_hash: hash(config.hmacKey, JSON.stringify({ audience: body.audience, version, ageBand: body.ageBand, privacyVersion: RESEARCH_PRIVACY_VERSION, answers: body.answers, texts, detail })),
         ip_hash: ipHash(request, config, 'response'), age_band: body.ageBand as '14_17' | '18_plus', privacy_version: RESEARCH_PRIVACY_VERSION,
       };
       try {
@@ -97,21 +105,33 @@ export function createResearchIntake(config: ResearchConfig, store: ResearchStor
         const reason = (error as Error).message;
         return reply(reason === 'too_large' ? 413 : 400, { code: 'invalid_request' });
       }
-      const keys = ['email', 'researchContact', 'marketingOptIn', 'ageConfirmed', 'ageBand', 'consentAccepted', 'privacyVersion', 'idempotencyKey', 'website'];
-      if (!validObject(body, keys) || typeof body.email !== 'string' || body.email.length > 254 ||
-          !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(body.email) ||
-          body.researchContact !== true || body.marketingOptIn !== false || body.ageConfirmed !== true || !['14_17', '18_plus'].includes(String(body.ageBand)) || body.consentAccepted !== true || body.privacyVersion !== RESEARCH_PRIVACY_VERSION || typeof body.idempotencyKey !== 'string' ||
+      const keys = ['email', 'phone', 'name', 'researchContact', 'marketingOptIn', 'ageConfirmed', 'ageBand', 'consentAccepted', 'privacyVersion', 'idempotencyKey', 'website'];
+      const optional = ['email', 'phone', 'name'];
+      const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
+      const fields = (body ?? {}) as Record<string, unknown>;
+      const emailValue = text(fields.email);
+      const phoneValue = text(fields.phone);
+      const nameValue = text(fields.name);
+      // Contacts of minors are not collected (survey v5): only the 18+ band can ask for a callback.
+      if (!validObject(body, keys, keys.filter(key => !optional.includes(key))) || optional.some(key => fields[key] !== undefined && typeof fields[key] !== 'string') ||
+          (!emailValue && !phoneValue) || emailValue.length > 254 || (emailValue && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(emailValue)) ||
+          (phoneValue && !PHONE.test(phoneValue.replace(PHONE_SEPARATORS, ''))) || nameValue.length > 80 || CONTROL.test(nameValue) ||
+          body.researchContact !== true || body.marketingOptIn !== false || body.ageConfirmed !== true || body.ageBand !== '18_plus' || body.consentAccepted !== true || body.privacyVersion !== RESEARCH_PRIVACY_VERSION || typeof body.idempotencyKey !== 'string' ||
           !UUID.test(body.idempotencyKey) || body.website !== '') {
-        return reply(422, { code: 'invalid_fields', message: 'Conferma di avere almeno 14 anni e scegli il ricontatto sulla ricerca.' });
+        return reply(422, { code: 'invalid_fields', message: 'Indica un’email o un telefono validi e conferma la richiesta di ricontatto. Il ricontatto è riservato ai maggiorenni.' });
       }
-      const normalizedEmail = body.email.trim().toLowerCase();
+      const normalizedEmail = emailValue.toLowerCase() || null;
+      const normalizedPhone = phoneValue.replace(PHONE_SEPARATORS, '') || null;
+      const contactName = nameValue || null;
       const contact = {
         email: normalizedEmail,
+        phone: normalizedPhone,
+        contact_name: contactName,
         research_contact: body.researchContact,
         marketing_opt_in: body.marketingOptIn,
         privacy_version: RESEARCH_PRIVACY_VERSION,
         idempotency_hash: hash(config.hmacKey, `contact:${body.idempotencyKey.toLowerCase()}`),
-        payload_hash: hash(config.hmacKey, JSON.stringify({ email: normalizedEmail, researchContact: body.researchContact, marketingOptIn: body.marketingOptIn, privacyVersion: RESEARCH_PRIVACY_VERSION, ageBand: body.ageBand })),
+        payload_hash: hash(config.hmacKey, JSON.stringify({ email: normalizedEmail, phone: normalizedPhone, name: contactName, researchContact: body.researchContact, marketingOptIn: body.marketingOptIn, privacyVersion: RESEARCH_PRIVACY_VERSION, ageBand: body.ageBand })),
         ip_hash: ipHash(request, config, 'contact'), age_band: body.ageBand as '14_17' | '18_plus',
       };
       try {
@@ -141,14 +161,14 @@ export class ResearchStoreClient implements ResearchStore {
   }
   response(input: Parameters<ResearchStore['response']>[0]) {
     return this.rpc<Receipt>('research_submit_response', {
-      p_audience: input.audience, p_survey_version: input.survey_version, p_answers: input.answers,
+      p_audience: input.audience, p_survey_version: input.survey_version, p_answers: input.answers, p_answer_texts: input.answer_texts,
       p_priority_detail: input.priority_detail, p_idempotency_hash: input.idempotency_hash,
       p_payload_hash: input.payload_hash, p_ip_hash: input.ip_hash, p_age_band: input.age_band, p_privacy_version: input.privacy_version,
     });
   }
   contact(input: Parameters<ResearchStore['contact']>[0]) {
     return this.rpc<ContactReceipt>('research_submit_contact', {
-      p_email: input.email, p_research_contact: input.research_contact, p_marketing_opt_in: input.marketing_opt_in,
+      p_email: input.email, p_phone: input.phone, p_contact_name: input.contact_name, p_research_contact: input.research_contact, p_marketing_opt_in: input.marketing_opt_in,
       p_privacy_version: input.privacy_version, p_idempotency_hash: input.idempotency_hash,
       p_payload_hash: input.payload_hash, p_ip_hash: input.ip_hash, p_age_band: input.age_band,
     });

@@ -34,3 +34,4 @@
 /* The checked option is visible before the next single-choice question appears. */
 .research-option{transition:background-color .2s ease,border-color .2s ease}
 @media(prefers-reduced-motion:reduce){.research-option{transition:none}}
+.research-detail input{display:block;width:100%;margin:12px 0 6px;border:1px solid #64718a;background:#080e23;color:#edf4ff;border-radius:10px;padding:13px 14px;font:inherit;line-height:1.5}.research-detail input::placeholder{color:#aebdd3}.research-field .research-detail{margin:12px 0 0}.research-contact input:is([type=text],[type=tel]){display:block;border:1px solid #55627c;border-radius:8px;padding:12px;width:100%;background:#080e23;color:#aebdd3;margin-top:8px}.research-optional{font-size:12px;color:#b8c7dd;margin:-4px 0 12px}.research-incentive{border-left:3px solid #8ce8ef;padding:10px 14px;color:#edf4ff;font-size:14px;line-height:1.7;margin:0 0 20px}
