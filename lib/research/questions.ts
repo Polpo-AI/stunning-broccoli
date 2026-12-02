@@ -10,6 +10,17 @@ const options = (items: string[]): Option[] => items.map(item => { const [value,
 const field = (id: string, label: string, items: string[], extra: Partial<Field> = {}): Field => ({ id, label, options: options(items), ...extra });
 const skip = 'skip|Preferisco non rispondere';
 /** Each audience has its own questionnaire version: the player survey changed in v5, the club survey did not. */
+/** Players open straight on the first question; clubs keep the intro with the age check. */
+export const startScreen = (audience: Audience): 'intro' | 'questions' => audience === 'giocatori' ? 'questions' : 'intro';
+/** Players are not told how many questions there are. */
+export const showsQuestionCount = (audience: Audience) => audience !== 'giocatori';
+/** Players see a bare progress bar (no number) on the first 11 questions only; clubs see count and percentage. */
+export const PLAYER_PROGRESS_STEPS = 11;
+export function progressFor(audience: Audience, step: number, total: number): { value: number; max: number; label: boolean } | null {
+  if (audience !== 'giocatori') return { value: step, max: total, label: true };
+  if (step >= PLAYER_PROGRESS_STEPS) return null;
+  return { value: step, max: PLAYER_PROGRESS_STEPS, label: false };
+}
 export const SURVEY_VERSIONS: Record<Audience, string> = { giocatori: 'padel-players-v5', circoli: 'padel-surveys-v4' };
 export const surveyVersion = (audience: Audience) => SURVEY_VERSIONS[audience];
 /** Free text attached to an "Altro" option is stored under `<fieldId>Other`. */

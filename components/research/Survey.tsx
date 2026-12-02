@@ -4,7 +4,7 @@ import Image from 'next/image';
 import PolpoIcon from '@/components/landing/PolpoIcon';
 import { RESEARCH_PRIVACY_VERSION } from '@/lib/research/privacy';
 import { useEffect, useRef, useState } from 'react';
-import { type Answers, type Audience, type Field, type Texts, ageBandOf, compactAnswers, isScreenedOut, isUnderAge, otherTextId, OTHER_TEXT_MAX, questions, relevantTexts, surveyVersion, toggle, updateAnswer, validQuestion } from '@/lib/research/questions';
+import { type Answers, type Audience, type Field, type Texts, ageBandOf, compactAnswers, isScreenedOut, progressFor, showsQuestionCount, startScreen as firstScreen, isUnderAge, otherTextId, OTHER_TEXT_MAX, questions, relevantTexts, surveyVersion, toggle, updateAnswer, validQuestion } from '@/lib/research/questions';
 
 type Screen = 'intro' | 'questions' | 'review' | 'contact' | 'done' | 'screened';
 function Choices({ field, values, onChange, text, onText }: { field: Field; values: string[]; onChange: (values: string[]) => void; text: string; onText: (value: string) => void }) {
@@ -26,7 +26,10 @@ function Choices({ field, values, onChange, text, onText }: { field: Field; valu
 }
 
 export default function Survey({ audience, collectionEnabled = false }: { audience: Audience; collectionEnabled?: boolean }) {
-  const [screen, setScreen] = useState<Screen>('intro');
+    const startScreen: Screen = firstScreen(audience);
+  const [screen, setScreen] = useState<Screen>(startScreen);
+  // Do not steal focus or scroll on page load when the page opens on a question.
+  const skipFocus = useRef(audience === 'giocatori');
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Answers>({});
   const [detail, setDetail] = useState('');
@@ -63,6 +66,7 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
   const question = allQuestions[step];
   const total = allQuestions.length;
   const last = total - 1;
+  const progress = progressFor(audience, step, total);
   const version = surveyVersion(audience);
   const adult = ageBand === '18_plus';
   // Optional, multi-choice and free-text questions need an explicit Continue.
@@ -70,6 +74,7 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
   function setText(id: string, value: string) { setTexts(previous => ({ ...previous, [id]: value })); setSubmissionKey(''); }
   useEffect(() => {
     if (screen === 'intro') return;
+    if (skipFocus.current) { skipFocus.current = false; return; }
     // Move accessibility focus without triggering the browser's unpredictable focus scroll.
     const frame = requestAnimationFrame(() => {
       const heading = title.current;
@@ -87,7 +92,7 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
     return () => cancelAnimationFrame(frame);
   }, [screen, step]);
   function navigate(next: Screen) { clearAdvance(); setError(''); setScreen(next); }
-  function reset() { setScreenedForAge(false); setReceipts([]); setAnswers({}); setDetail(''); setTexts({}); setContactPhone(''); setContactName(''); setAgeBand(''); setConsentAccepted(false); setStep(0); setResponseSaved(false); setContactEmail(''); setResearchContact(false); setContactSaved(false); setSubmissionKey(''); setContactKey(''); navigate('intro'); }
+  function reset() { setScreenedForAge(false); setReceipts([]); setAnswers({}); setDetail(''); setTexts({}); setContactPhone(''); setContactName(''); setAgeBand(''); setConsentAccepted(false); setStep(0); setResponseSaved(false); setContactEmail(''); setResearchContact(false); setContactSaved(false); setSubmissionKey(''); setContactKey(''); navigate(startScreen); }
   function finish() { setAnswers({}); setDetail(''); setTexts({}); setContactPhone(''); setContactName(''); setAgeBand(''); setConsentAccepted(false); setContactEmail(''); setResearchContact(false); setContactKey(''); navigate('done'); }
   function next() {
     clearAdvance();
@@ -159,8 +164,8 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
       {screen === 'intro' ? <div className="research-intro">
         <div className="research-intro-copy"><p className="research-eyebrow">{isPlayer ? 'IL PUNTO DI VISTA DI CHI GIOCA' : 'IL PUNTO DI VISTA DI CHI GESTISCE'}</p>
           <h1 ref={title} tabIndex={-1}>{isPlayer ? <>La tua prossima partita.<br /><em>Come ci arrivi?</em></> : <>La vita del circolo.<br /><em>Vista da dentro.</em></>}</h1>
-          <p className="research-lead">{isPlayer ? 'Stiamo studiando come vengono organizzate le partite e le prenotazioni di padel e tennis. Ci interessano le tue esperienze reali, anche quando tutto funziona bene. Compilazione volontaria; non stiamo vendendo un servizio.' : 'Raccontaci come gestite prenotazioni, comunicazioni e attività quotidiane. Ci interessa anche ciò che funziona già bene.'}</p>
-          <p className="research-meta">{isPlayer ? '14 domande · circa 3–4' : '7 domande · circa 4'} minuti · contatto facoltativo separato</p>
+          <p className="research-lead">{isPlayer ? 'Stiamo studiando come vengono organizzate le partite e le prenotazioni di padel e tennis. Ci interessano le tue esperienze reali, anche quando tutto funziona bene.' : 'Raccontaci come gestite prenotazioni, comunicazioni e attività quotidiane. Ci interessa anche ciò che funziona già bene.'}</p>
+          <p className="research-meta">{isPlayer ? 'Circa 3–4' : '7 domande · circa 4'} minuti · contatto facoltativo separato</p>
           {isPlayer ? <p className="research-age-note">Per partecipare devi avere almeno 14 anni: la fascia d’età è chiesta alla fine del questionario.</p> : <>
             <label className="research-age-check">La tua fascia di età <select aria-label="Fascia di età" value={clubAgeBand} onChange={event => setAgeBand(event.target.value)}><option value="">Scegli</option><option value="under_14">Meno di 14 anni</option><option value="14_17">14–17 anni</option><option value="18_plus">18 anni o più</option></select></label>
             {clubAgeBand === 'under_14' && <p role="alert">Per questa ricerca devi avere almeno 14 anni. Non inviare dati.</p>}
@@ -175,18 +180,24 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
         <aside className="research-aside"><p className="research-eyebrow">{isPlayer ? 'GIOCATORI' : 'CIRCOLI'}</p><p className="research-aside-title">Prima ascoltare.<br /><em>Poi immaginare.</em></p><p>Non ci sono risposte giuste. Anche “nessun problema” ci aiuta a capire.</p><button className="research-text-button" onClick={reset}>Ricomincia la compilazione</button></aside>
         <div className="research-panel">
           {screen === 'questions' && <>
-            <div className="research-progress-label"><span>Domanda {step + 1} di {total}</span><span>{Math.round(step / total * 100)}% del percorso</span></div>
-            <progress value={step} max={total} aria-label="Domande completate" />
+            {isPlayer && step === 0 && <div className="research-welcome">
+              <p className="research-eyebrow">IL PUNTO DI VISTA DI CHI GIOCA</p>
+              <p className="research-lead">Stiamo studiando come vengono organizzate le partite e le prenotazioni di padel e tennis. Ci interessano le tue esperienze reali, anche quando tutto funziona bene.</p>
+              <p className="research-incentive">Se sei maggiorenne e alla fine accetti un breve colloquio, potresti ricevere sconti nei circoli che frequenti: ci stiamo lavorando, non è ancora garantito.</p>
+              <p className="research-fine">Circa 3–4 minuti. Per partecipare devi avere almeno 14 anni: la fascia d’età è chiesta alla fine. {collectionEnabled ? <>Le risposte vengono inviate solo dopo il riepilogo e un tuo invio esplicito. <a href="/ricerca/informativa" target="_blank" rel="noopener noreferrer">Leggi l’informativa</a>.</> : 'Questa è una prova privata: usa risposte fittizie, non vengono inviate né salvate.'}</p>
+            </div>}
+            {progress?.label && <div className="research-progress-label"><span>Domanda {step + 1} di {total}</span><span>{Math.round(step / total * 100)}% del percorso</span></div>}
+            {progress && <progress value={progress.value} max={progress.max} aria-label="Avanzamento del questionario" />}
             <h1 ref={title} tabIndex={-1}>{question.title}</h1><p className="research-hint" id="question-hint">{question.hint}</p>
             <form onSubmit={event => { event.preventDefault(); next(); }} aria-describedby="question-hint">
               {question.fields.map(field => <Choices key={field.id} field={field} values={answers[field.id] ?? []} onChange={values => choose(field, values)} text={texts[otherTextId(field.id)] ?? ''} onText={value => setText(otherTextId(field.id), value)} />)}
               {question.text && <label className="research-detail">{question.text.label} <span>(facoltativo, massimo {question.text.max} caratteri)</span><input type="text" maxLength={question.text.max} value={texts[question.text.id] ?? ''} onChange={event => setText(question.text!.id, event.target.value)} placeholder={question.text.placeholder} /></label>}
               {error && <p role="alert" className="research-error">{error}</p>}
-              <div className="research-actions"><button type="button" className="research-secondary" onClick={() => { clearAdvance(); setError(''); step === 0 ? navigate('intro') : setStep(step - 1); }}>Indietro</button>{manual() && <button className="research-primary" type="submit">{step >= last ? 'Rivedi le risposte' : 'Continua'} <PolpoIcon name="outward" /></button>}</div>
+              <div className="research-actions">{isPlayer && step === 0 ? <span /> : <button type="button" className="research-secondary" onClick={() => { clearAdvance(); setError(''); step === 0 ? navigate('intro') : setStep(step - 1); }}>Indietro</button>}{manual() && <button className="research-primary" type="submit">{step >= last ? 'Rivedi le risposte' : 'Continua'} <PolpoIcon name="outward" /></button>}</div>
             </form>
           </>}
           {screen === 'review' && <>
-            <p className="research-eyebrow">{total} DI {total} · RIEPILOGO LOCALE</p><h1 ref={title} tabIndex={-1}>Tutto come volevi?</h1><p className="research-hint">Puoi correggere le scelte. Nessuna risposta è stata inviata.</p>
+            <p className="research-eyebrow">{showsQuestionCount(audience) ? `${total} DI ${total} · RIEPILOGO LOCALE` : 'RIEPILOGO'}</p><h1 ref={title} tabIndex={-1}>Tutto come volevi?</h1><p className="research-hint">Puoi correggere le scelte. Nessuna risposta è stata inviata.</p>
             <ol className="research-review">{allQuestions.map((item, index) => <li key={item.number}><div><h2>{index + 1}. {item.title}</h2>{item.fields.map(field => <p key={field.id}><strong>{field.label}: </strong>{(answers[field.id] ?? []).map(value => field.options.find(option => option.value === value)?.label).filter(Boolean).join('; ') || (field.optional ? 'Nessuna risposta' : 'Da completare')}{field.other && answers[field.id]?.includes(field.other) && texts[otherTextId(field.id)]?.trim() ? ` (${texts[otherTextId(field.id)].trim()})` : ''}</p>)}{item.text && <p><strong>{item.text.label}: </strong>{texts[item.text.id]?.trim() || 'Nessuna risposta'}</p>}{item.detail && detail && <p>{detail}</p>}</div><button aria-label={`Modifica domanda ${index + 1}`} onClick={() => { setStep(index); navigate('questions'); }}>Modifica</button></li>)}</ol>
             {!isPlayer && <label className="research-detail">Vuoi aggiungere un dettaglio alla priorità indicata? <span>(facoltativo, massimo 300 caratteri)</span><textarea maxLength={300} rows={3} value={detail} onChange={event => { setDetail(event.target.value); setSubmissionKey(''); }} placeholder="Cosa miglioreresti o manterresti? Senza nomi, recapiti o dati di altre persone." /><small>{detail.length}/300 · Evita nomi e informazioni identificative.</small></label>}
             {collectionEnabled && <label className="research-age-check"><input type="checkbox" checked={consentAccepted} onChange={event => setConsentAccepted(event.target.checked)} /><span>Ho letto l’<a href="/ricerca/informativa" target="_blank" rel="noopener noreferrer">informativa</a> e acconsento al trattamento delle risposte per questa ricerca. Posso revocare il consenso con il codice ricevuto. Nessun marketing.</span></label>}
