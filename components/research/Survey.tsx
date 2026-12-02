@@ -157,10 +157,11 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
       setError(cause instanceof Error ? cause.message : 'Non possiamo confermare il salvataggio del recapito. Riprova.');
     } finally { setContactSending(false); }
   }
-  return <section className="research" aria-label={`Ricerca padel: ${audience}`}>
+  return <section className={isPlayer ? 'research research--aurora' : 'research'} aria-label={`Ricerca padel: ${audience}`}>
     <div className="research-orbit" aria-hidden="true" />
     <div className="research-shell">
       <div className="research-topline"><span>POLPO AI <span aria-hidden="true">/</span> {isPlayer ? 'RICERCA PADEL E TENNIS' : 'RICERCA PADEL'}</span><span className="research-badge">{collectionEnabled ? 'Ricerca · risposte salvate separatamente' : 'Anteprima · nessun invio'}</span></div>
+      {isPlayer && <div className="research-band" aria-hidden="true" />}
       {screen === 'intro' ? <div className="research-intro">
         <div className="research-intro-copy"><p className="research-eyebrow">{isPlayer ? 'IL PUNTO DI VISTA DI CHI GIOCA' : 'IL PUNTO DI VISTA DI CHI GESTISCE'}</p>
           <h1 ref={title} tabIndex={-1}>{isPlayer ? <>La tua prossima partita.<br /><em>Come ci arrivi?</em></> : <>La vita del circolo.<br /><em>Vista da dentro.</em></>}</h1>

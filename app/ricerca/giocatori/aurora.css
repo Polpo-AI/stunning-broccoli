@@ -1,0 +1,401 @@
+/* Survey giocatori in Aurora dark, la grafica della dashboard di Polpo (tema Halo).
+   Vale solo con .research--aurora, che Survey mette solo sulla survey dei giocatori:
+   survey circoli, informativa e resto del sito restano come sono.
+   Fondali: scene Halo della dashboard (padel-activity, dashboard/src/assets/aurora/scenes),
+   ricompresse in WebP per il telefono. Testo sempre su lastre opache, mai sopra le immagini. */
+
+.research--aurora {
+  --au-bg: #070b1d;
+  --au-plate: #0f1a31;
+  --au-plate-2: #121c36;
+  --au-line: #2a3a5c;
+  --au-ink: #f3f7ff;
+  --au-soft: #c3cee2;
+  --au-cyan: 79 224 255;
+  --au-cyan-light: 165 244 255;
+  --au-violet: 174 135 255;
+  --au-magenta: 238 113 198;
+  --au-gold: 255 190 110;
+  background: var(--au-bg);
+  color: var(--au-ink);
+  font-family: var(--font-inter), system-ui, sans-serif;
+}
+
+/* ── Fondale: campo di notte della Home, sfumato nel blu ─────────────────────────────────────── */
+.research--aurora::before {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  inset: 0 0 auto;
+  height: min(760px, 92svh);
+  background: url(/ricerca/aurora/campo-mobile.webp) center 30% / cover no-repeat;
+  opacity: .62;
+  -webkit-mask-image: linear-gradient(#000 0, #000 34%, transparent 100%);
+  mask-image: linear-gradient(#000 0, #000 34%, transparent 100%);
+  pointer-events: none;
+}
+
+.research--aurora::after {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgb(7 11 29 / .55) 0, rgb(7 11 29 / .2) 22%, rgb(7 11 29 / .1) 40%, transparent 60%),
+    radial-gradient(120% 60% at 50% 100%, rgb(var(--au-violet) / .12), transparent 70%);
+  pointer-events: none;
+}
+
+/* Aloni dell'aurora: si muovono piano, solo transform */
+.research--aurora .research-orbit {
+  inset: -10% -40% auto;
+  height: 140svh;
+  background:
+    radial-gradient(38% 26% at 78% 16%, rgb(var(--au-violet) / .28), transparent 70%),
+    radial-gradient(34% 22% at 16% 30%, rgb(var(--au-cyan) / .17), transparent 70%),
+    radial-gradient(30% 20% at 60% 62%, rgb(var(--au-magenta) / .12), transparent 70%);
+  animation: au-drift 26s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+@keyframes au-drift {
+  from { transform: translate3d(-2%, 0, 0) scale(1); }
+  to { transform: translate3d(3%, 2%, 0) scale(1.06); }
+}
+
+/* ── Riga in alto e badge come le pillole di stato della Home ────────────────────────────────── */
+.research--aurora .research-topline { color: var(--au-soft); }
+.research--aurora .research-topline > span:first-child > span { color: rgb(var(--au-cyan)); }
+
+.research--aurora .research-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid rgb(var(--au-cyan-light) / .28);
+  background: rgb(15 26 49 / .82);
+  color: #dff7ff;
+  box-shadow: inset 0 1px rgb(255 255 255 / .06), 0 0 18px rgb(var(--au-cyan) / .12);
+}
+
+.research--aurora .research-badge::before {
+  content: "";
+  flex: 0 0 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #5cf0b4;
+  box-shadow: 0 0 8px #5cf0b4;
+}
+
+/* ── Fascia con la scena delle racchette (come le sezioni della dashboard) ───────────────────── */
+.research-band { display: none; }
+
+.research--aurora .research-band {
+  display: block;
+  position: relative;
+  height: 176px;
+  margin: 18px 0 16px;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 1px solid transparent;
+  background:
+    url(/ricerca/aurora/racchette-mobile.webp) 50% 58% / cover no-repeat padding-box,
+    linear-gradient(127deg, rgb(var(--au-cyan) / .7), rgb(var(--au-violet) / .45) 45%, rgb(81 73 96) 70%, rgb(var(--au-magenta) / .6)) border-box;
+  box-shadow: 0 10px 30px rgb(3 5 16 / .55), 0 0 26px rgb(var(--au-cyan) / .12);
+}
+
+.research--aurora .research-band::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 55%, rgb(7 11 29 / .45));
+}
+
+/* ── Lastra della domanda: bordo a gradiente e riflesso sul bordo ────────────────────────────── */
+.research--aurora .research-panel {
+  position: relative;
+  isolation: isolate;
+  border: 1px solid transparent;
+  border-radius: 20px;
+  background:
+    radial-gradient(220px 40px at 82% 0%, rgb(50 113 156 / .38), transparent) padding-box,
+    radial-gradient(240px 36px at 68% 100%, rgb(104 75 155 / .34), transparent) padding-box,
+    linear-gradient(149deg, #16213a, var(--au-plate) 38%, #0d1529 65%, #141d35) padding-box,
+    linear-gradient(127deg, rgb(50 113 156), rgb(var(--au-cyan) / .55) 25%, rgb(81 73 96) 57%, rgb(104 75 155) 83%, rgb(var(--au-violet) / .8)) border-box;
+  box-shadow: 0 18px 50px rgb(3 5 16 / .6), 0 1px 14px rgb(var(--au-cyan) / .14), inset 0 1px rgb(var(--au-cyan-light) / .18);
+}
+
+.research--aurora .research-panel::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  padding: 2px;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(120px 22px at 82% 0%, #ebffff 0, #ebffff 10%, rgb(var(--au-cyan-light)) 20%, rgb(var(--au-cyan)) 34%, rgb(var(--au-cyan) / .7) 50%, rgb(239 117 220 / .25) 77%, transparent),
+    radial-gradient(12px 60px at 0% 30%, rgb(var(--au-cyan-light)) 0, rgb(var(--au-cyan)) 20%, rgb(var(--au-cyan) / .5) 50%, transparent),
+    radial-gradient(160px 12px at 68% 100%, #fcf5ff 0, rgb(217 192 255) 18%, rgb(var(--au-violet) / .8) 36%, rgb(239 117 220 / .3) 66%, transparent),
+    radial-gradient(50px 22px at 3% 100%, #fff 0, rgb(var(--au-cyan-light)) 22%, rgb(var(--au-cyan) / .8) 40%, transparent);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box exclude, linear-gradient(#fff 0 0);
+}
+
+/* ── Titoli ──────────────────────────────────────────────────────────────────────────────────── */
+.research--aurora h1 { color: var(--au-ink); font-weight: 650; letter-spacing: -.04em; }
+
+.research--aurora em {
+  font-family: var(--font-jakarta), sans-serif;
+  font-style: normal;
+  font-weight: 700;
+  color: rgb(var(--au-cyan));
+  background: linear-gradient(100deg, rgb(var(--au-cyan-light)), rgb(var(--au-cyan)) 40%, rgb(var(--au-violet)));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.research--aurora .research-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: rgb(var(--au-cyan));
+  font-weight: 600;
+}
+
+.research--aurora .research-eyebrow::before {
+  content: "";
+  flex: 0 0 22px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgb(var(--au-cyan)), rgb(var(--au-violet)));
+  box-shadow: 0 0 8px rgb(var(--au-cyan) / .6);
+}
+
+.research--aurora :is(.research-lead, .research-hint) { color: var(--au-soft); }
+.research--aurora :is(.research-fine, .research-meta, .research-selection, .research-optional, .research-scale-ends) { color: #b6c3da; }
+.research--aurora .research-field legend { color: var(--au-ink); }
+.research--aurora a { color: rgb(var(--au-cyan-light)); }
+
+/* ── Avanzamento: barra luminosa cyan → viola ────────────────────────────────────────────────── */
+.research--aurora .research-progress-label { color: #b9c8de; letter-spacing: .04em; }
+.research--aurora .research-progress-label > span:last-child { color: rgb(var(--au-cyan-light)); }
+
+.research--aurora progress { height: 6px; background: #1c2742; border-radius: 6px; box-shadow: inset 0 1px 2px rgb(0 0 0 / .4); }
+.research--aurora progress::-webkit-progress-bar { background: #1c2742; border-radius: 6px; }
+.research--aurora progress::-webkit-progress-value {
+  background: linear-gradient(90deg, rgb(var(--au-cyan)), rgb(var(--au-violet)) 70%, rgb(var(--au-magenta)));
+  border-radius: 6px;
+  box-shadow: 0 0 10px rgb(var(--au-cyan) / .7);
+  transition: width .5s cubic-bezier(.2, .8, .2, 1);
+}
+.research--aurora progress::-moz-progress-bar {
+  background: linear-gradient(90deg, rgb(var(--au-cyan)), rgb(var(--au-violet)) 70%, rgb(var(--au-magenta)));
+  border-radius: 6px;
+}
+
+/* ── Opzioni: lastre di vetro, la scelta si accende ──────────────────────────────────────────── */
+.research--aurora .research-option {
+  border: 1px solid #33425f;
+  border-radius: 13px;
+  background: linear-gradient(150deg, #17223c, #111a30);
+  box-shadow: inset 0 1px rgb(255 255 255 / .04), 0 2px 8px rgb(3 5 16 / .35);
+  color: #e8eefb;
+  transition: border-color .2s ease, background-color .2s ease, box-shadow .2s ease, transform .2s ease;
+}
+
+@media (hover: hover) {
+  .research--aurora .research-option:hover {
+    border-color: rgb(var(--au-cyan) / .55);
+    background: linear-gradient(150deg, #1a2843, #121c34);
+    box-shadow: inset 0 1px rgb(var(--au-cyan-light) / .12), 0 4px 18px rgb(var(--au-cyan) / .14);
+    transform: translateY(-1px);
+  }
+}
+
+.research--aurora .research-option.is-selected {
+  border-color: rgb(var(--au-cyan-light) / .85);
+  background:
+    radial-gradient(160px 30px at 85% 0%, rgb(var(--au-cyan) / .28), transparent) padding-box,
+    linear-gradient(140deg, #173a55, #1b2346 70%, #2a2050);
+  box-shadow: inset 0 1px rgb(var(--au-cyan-light) / .35), 0 0 0 1px rgb(var(--au-cyan) / .25), 0 6px 22px rgb(var(--au-cyan) / .25);
+}
+
+.research--aurora .research-option input {
+  appearance: none;
+  -webkit-appearance: none;
+  display: grid;
+  place-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid #6a7ea3;
+  border-radius: 6px;
+  background: #0a1226;
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / .4);
+  transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+.research--aurora .research-option input[type=radio] { border-radius: 50%; }
+.research--aurora .research-option input:checked {
+  border-color: rgb(var(--au-cyan-light));
+  background: linear-gradient(180deg, #8af6ff, #1ccbe8);
+  box-shadow: 0 0 10px rgb(var(--au-cyan) / .6);
+}
+.research--aurora .research-option input[type=checkbox]:checked::after {
+  content: "";
+  width: 10px;
+  height: 6px;
+  margin-top: -2px;
+  border: solid #04162a;
+  border-width: 0 0 2.5px 2.5px;
+  transform: rotate(-45deg);
+}
+.research--aurora .research-option input[type=radio]:checked::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #04162a;
+}
+.research--aurora .research-option input:focus-visible { outline: 2px solid rgb(var(--au-cyan-light)); outline-offset: 3px; }
+.research--aurora .research-mark { color: rgb(var(--au-cyan-light)); text-shadow: 0 0 8px rgb(var(--au-cyan) / .8); }
+
+/* ── Pulsanti: cyan lucido come "Aggiungi giocatore", secondario di vetro ────────────────────── */
+.research--aurora .research-primary {
+  border: 1px solid rgb(var(--au-cyan-light) / .9);
+  border-radius: 14px;
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / .38), rgb(255 255 255 / 0) 48%) padding-box,
+    linear-gradient(180deg, #6ef3ff, #1ccbe8 60%, #12a9d6) padding-box;
+  color: #04162a;
+  font-weight: 700;
+  box-shadow: 0 0 0 1px rgb(var(--au-cyan) / .25), 0 6px 22px rgb(var(--au-cyan) / .42), inset 0 -2px 4px rgb(0 70 110 / .25);
+  transition: box-shadow .2s ease, transform .2s ease, filter .2s ease;
+}
+
+@media (hover: hover) {
+  .research--aurora .research-primary:not(:disabled):hover {
+    background:
+      linear-gradient(180deg, rgb(255 255 255 / .45), rgb(255 255 255 / 0) 50%) padding-box,
+      linear-gradient(180deg, #8af6ff, #2fd5ef 60%, #16b2dc) padding-box;
+    box-shadow: 0 0 0 1px rgb(var(--au-cyan) / .35), 0 8px 30px rgb(var(--au-cyan) / .55), inset 0 -2px 4px rgb(0 70 110 / .25);
+    transform: translateY(-1px);
+  }
+}
+
+.research--aurora .research-primary:not(:disabled):active { transform: translateY(1px); }
+.research--aurora .research-primary:disabled { box-shadow: none; }
+
+.research--aurora .research-secondary {
+  border: 1px solid #3d4d6e;
+  border-radius: 14px;
+  background: linear-gradient(160deg, #1a2440, #111a30);
+  color: #e6ecf9;
+  box-shadow: inset 0 1px rgb(255 255 255 / .06);
+}
+
+@media (hover: hover) {
+  .research--aurora .research-secondary:hover { border-color: rgb(var(--au-violet) / .7); box-shadow: inset 0 1px rgb(255 255 255 / .08), 0 4px 18px rgb(var(--au-violet) / .2); }
+}
+
+.research--aurora :is(button, input, textarea, select, summary, a):focus-visible { outline: 2px solid rgb(var(--au-cyan-light)); outline-offset: 3px; }
+
+.research--aurora .research-actions { border-top: 1px solid #26355a; }
+.research--aurora .research-text-button { color: #c8d4e8; }
+
+/* ── Riquadri informativi ────────────────────────────────────────────────────────────────────── */
+.research--aurora .research-welcome { border-bottom: 1px solid #26355a; }
+
+/* Lo sconto in lastra oro, come l'avviso dei doppioni nella Home */
+.research--aurora .research-incentive {
+  border: 1px solid rgb(var(--au-gold) / .75);
+  border-radius: 14px;
+  background: linear-gradient(140deg, #2b2213, #1b1a22 70%);
+  color: #fff2dc;
+  padding: 13px 16px;
+  box-shadow: inset 0 1px rgb(255 226 170 / .18), 0 0 20px rgb(var(--au-gold) / .14);
+}
+
+.research--aurora .research-error {
+  border: 1px solid #ff8fa0;
+  border-left-width: 3px;
+  border-radius: 12px;
+  background: #2a1420;
+  color: #ffe0e5;
+}
+
+.research--aurora :is(.research-detail input, .research-detail textarea, .research-contact input:is([type=email], [type=text], [type=tel]), .research-age-check select, .research-contact select) {
+  border: 1px solid #3a4a6b;
+  border-radius: 12px;
+  background: #0a1226;
+  color: var(--au-ink);
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / .35);
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+
+.research--aurora :is(.research-detail input, .research-detail textarea, .research-contact input, .research-age-check select):focus {
+  border-color: rgb(var(--au-cyan) / .8);
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / .35), 0 0 0 3px rgb(var(--au-cyan) / .18);
+}
+
+.research--aurora .research-contact {
+  border: 1px solid #33425f;
+  border-radius: 16px;
+  background: linear-gradient(150deg, #141f38, #0f182d);
+}
+
+.research--aurora .research-review li { border-top: 1px solid #26355a; }
+.research--aurora .research-review button { color: rgb(var(--au-cyan-light)); }
+.research--aurora .research-privacy { border-top: 1px solid #26355a; color: #b6c3da; }
+
+/* ── Colonna laterale su desktop ─────────────────────────────────────────────────────────────── */
+.research--aurora .research-aside {
+  align-self: start;
+  position: sticky;
+  top: 110px;
+  padding: 22px 20px;
+  border-radius: 18px;
+  border: 1px solid var(--au-line);
+  background: linear-gradient(160deg, rgb(22 32 58 / .92), rgb(13 21 40 / .92));
+  box-shadow: 0 12px 34px rgb(3 5 16 / .45), inset 0 1px rgb(var(--au-violet) / .15);
+}
+
+.research--aurora .research-aside .research-eyebrow { margin-top: 0; }
+.research--aurora .research-aside > p:last-of-type { color: var(--au-soft); }
+
+/* ── Desktop ─────────────────────────────────────────────────────────────────────────────────── */
+@media (min-width: 701px) {
+  .research--aurora::before { background-image: url(/ricerca/aurora/campo-desktop.webp); background-position: center 35%; height: min(820px, 96svh); }
+  .research--aurora .research-band {
+    height: 240px;
+    margin: 26px 0 0;
+    background:
+      url(/ricerca/aurora/racchette-desktop.webp) 62% 50% / cover no-repeat padding-box,
+      linear-gradient(127deg, rgb(var(--au-cyan) / .7), rgb(var(--au-violet) / .45) 45%, rgb(81 73 96) 70%, rgb(var(--au-magenta) / .6)) border-box;
+  }
+  .research--aurora .research-workspace { padding-top: 28px; }
+}
+
+@media (max-width: 700px) {
+  .research--aurora .research-panel { border-radius: 18px; }
+  .research--aurora .research-panel h1 { font-size: clamp(26px, 7.6vw, 31px); line-height: 1.2; letter-spacing: -.035em; }
+  .research--aurora .research-panel::after { background: radial-gradient(90px 18px at 82% 0%, #ebffff 0, rgb(var(--au-cyan)) 34%, transparent), radial-gradient(120px 10px at 68% 100%, rgb(217 192 255) 0, rgb(var(--au-violet) / .7) 40%, transparent); }
+  .research--aurora .research-option { border-radius: 12px; }
+}
+
+/* ── Movimento ridotto e contrasto forzato ───────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .research--aurora .research-orbit { animation: none; }
+  .research--aurora :is(.research-option, .research-primary, .research-secondary) { transition: none; transform: none !important; }
+  .research--aurora progress::-webkit-progress-value { transition: none; }
+}
+
+@media (forced-colors: active) {
+  .research--aurora .research-option input { appearance: auto; -webkit-appearance: auto; }
+  .research--aurora::before, .research--aurora .research-band { display: none; }
+  .research--aurora .research-panel::after { display: none; }
+  .research--aurora em { -webkit-text-fill-color: currentColor; background: none; }
+}
+
+.research--aurora :is(.research-age-check, .research-contact) input[type=checkbox] { accent-color: rgb(var(--au-cyan)); }

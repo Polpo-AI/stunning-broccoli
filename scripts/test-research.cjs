@@ -429,3 +429,23 @@ test('players see a bare progress bar only on the first 11 questions', () => {
   assert.match(survey, /\{progress\?\.label && <div className="research-progress-label">/);
 });
 
+
+test('Aurora dark resta confinata alla survey giocatori', () => {
+  const css = fs.readFileSync('app/ricerca/giocatori/aurora.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const selectors = [];
+  css.replace(/([^{};]+)\{/g, (_, sel) => { selectors.push(sel.trim()); return _; });
+  const rules = selectors.filter(sel => sel && !/^(from|to|\d+%)$/.test(sel) && !sel.startsWith('@'));
+  assert.ok(rules.length > 20);
+  const topLevel = sel => { const out = ['']; let depth = 0; for (const ch of sel) { if (ch === '(') depth++; if (ch === ')') depth--; if (ch === ',' && depth === 0) out.push(''); else out[out.length - 1] += ch; } return out; };
+  for (const sel of rules) for (const part of topLevel(sel)) assert.match(part.trim(), /^\.research(--aurora|-band)\b/, part);
+  assert.match(fs.readFileSync('app/ricerca/giocatori/page.tsx', 'utf8'), /import '\.\/aurora\.css'/);
+  for (const other of ['app/ricerca/circoli/page.tsx', 'app/ricerca/layout.tsx', 'app/layout.tsx']) assert.doesNotMatch(fs.readFileSync(other, 'utf8'), /aurora\.css/, other);
+  const survey = fs.readFileSync('components/research/Survey.tsx', 'utf8');
+  assert.match(survey, /isPlayer \? 'research research--aurora' : 'research'/);
+  assert.match(survey, /\{isPlayer && <div className="research-band" aria-hidden="true" \/>\}/);
+  assert.match(css, /prefers-reduced-motion: reduce/);
+  for (const img of ['campo-desktop', 'campo-mobile', 'racchette-desktop', 'racchette-mobile']) {
+    const file = `public/ricerca/aurora/${img}.webp`;
+    assert.ok(fs.statSync(file).size < 100_000, file);
+  }
+});
