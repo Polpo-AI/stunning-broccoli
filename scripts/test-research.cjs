@@ -406,11 +406,14 @@ test('players open on the first question without the question count; clubs keep 
   // No focus or scroll jump on page load when the page opens on a question.
   assert.match(survey, /skipFocus = useRef\(audience === 'giocatori'\)/);
   assert.match(survey, /if \(skipFocus\.current\) \{ skipFocus\.current = false; return; \}/);
-  // The player welcome keeps the age notice, the privacy link and the not-guaranteed discount, without the question count.
+  // The player welcome keeps the age notice, the privacy link and the flyer's discount wording (no promise), without the question count.
   const welcome = survey.slice(survey.indexOf('research-welcome'), survey.indexOf('research-progress-label'));
   assert.match(welcome, /almeno 14 anni/);
   assert.match(welcome, /\/ricerca\/informativa/);
-  assert.match(welcome, /non è ancora garantito/);
+  assert.match(welcome, /chiedi al tuo circolo se ci sono promozioni per chi risponde/);
+  assert.doesNotMatch(survey, /ci stiamo lavorando/);
+  const notice = fs.readFileSync('app/ricerca/informativa/page.tsx', 'utf8');
+  assert.match(notice, /chiedi al tuo\. Polpo AI oggi non ha accordi con i circoli, quindi lo sconto non è garantito/);
   assert.doesNotMatch(welcome, /domande|\{total\}|Compilazione volontaria/);
   // Clubs still choose the age band before starting.
   assert.match(survey, /disabled=\{!isPlayer && !ageConfirmed\}/);
