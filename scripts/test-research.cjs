@@ -32,7 +32,7 @@ const intake = require('../lib/research/intake.ts');
 const serverConfig = require('../lib/research/server-config.ts');
 
 function validPlayerAnswers() {
-  return { sport: ['padel'], booker: ['me'], bookingChannel: ['chat'], changes: ['1'], sameChannel: ['yes'], notices: ['both'], difficulties: ['late_reply', 'unavailable'], absence: ['told_players'], coordination: ['group_chat'], discovery: ['friends'], features: ['availability', 'reminder'], age: ['25_34'] };
+  return { sport: ['padel'], booker: ['me'], bookingChannel: ['chat'], changes: ['1'], sameChannel: ['yes'], notices: ['both'], difficulties: ['unavailable', 'wrong_slot'], absence: ['told_players'], coordination: ['group_chat'], discovery: ['friends'], features: ['availability', 'reminder'], age: ['25_34'] };
 }
 function validClubAnswers() {
   return { role: ['manager'], courts: ['3_5'], tools: ['none'], problems: ['none'], mainActivity: ['na'], activeHours: ['na'], incidents: ['na'], satisfaction: ['3'], priority: ['none'], interest: ['no'] };
@@ -49,7 +49,7 @@ function request(url, body, options = {}) {
 function idempotencyKey() { return 'b8e6e450-7278-4a3e-95b0-8d2a4047623b'; }
 test('club survey keeps seven questions, player survey has fourteen, and every offered choice validates', () => {
   assert.equal(q.questions('circoli', {}).length, 7);
-  assert.equal(q.questions('giocatori', {}).length, 14);
+  assert.equal(q.questions('giocatori', {}).length, 12);
   for (const audience of ['giocatori', 'circoli']) {
     for (const question of q.questions(audience, {})) {
       const answers = Object.fromEntries(question.fields.map(f => [f.id, [f.options[0].value]]));
@@ -84,7 +84,10 @@ test('player branches: "No" ends the survey, platform and change channel open on
 test('player exclusive answers and optional questions follow the questionnaire', () => {
   const all = q.questions('giocatori', {});
   const byId = id => all.flatMap(item => item.fields).find(f => f.id === id);
-  assert.deepEqual(q.toggle(byId('difficulties'), ['late_reply'], 'none'), ['none']);
+  assert.deepEqual(q.toggle(byId('difficulties'), ['unavailable'], 'none'), ['none']);
+  // Q07 no longer offers "Risposta tardiva".
+  assert.equal(byId('difficulties').options.some(o => o.value === 'late_reply'), false);
+  assert.equal(q.validAnswerSet('giocatori', { ...validPlayerAnswers(), difficulties: ['late_reply'] }), false);
   assert.deepEqual(q.toggle(byId('absence'), ['told_players', 'substitute'], 'never'), ['never']);
   assert.deepEqual(q.toggle(byId('absence'), ['nothing'], 'substitute'), ['substitute']);
   assert.deepEqual(q.toggle(byId('features'), ['availability'], 'none'), ['none']);
@@ -100,13 +103,19 @@ test('player exclusive answers and optional questions follow the questionnaire',
   assert.equal(q.validAnswerSet('giocatori', noAge), false);
   assert.equal(q.validAnswerSet('giocatori', { ...validPlayerAnswers(), age: ['under_14'] }), false);
   assert.equal(q.isScreenedOut({ age: ['under_14'] }), true);
-  assert.equal(q.questions('giocatori', { age: ['under_14'] }).length, 14);
+  assert.equal(q.questions('giocatori', { age: ['under_14'] }).length, 12);
   assert.equal(q.ageBandOf({ age: ['14_17'] }), '14_17');
   assert.equal(q.ageBandOf({ age: ['65_plus'] }), '18_plus');
   assert.equal(q.ageBandOf({ age: ['under_14'] }), null);
   assert.equal(q.ageBandOf({}), null);
-  assert.equal(all[13].text.id, 'zone');
-  assert.equal(q.validAnswerSet('giocatori', { ...validPlayerAnswers(), difficulties: ['none', 'late_reply'] }), false);
+  // Age, sex and zone share the closing screen after Q11.
+  assert.deepEqual(all[11].fields.map(f => f.id), ['age', 'sex']);
+  assert.deepEqual(all[11].texts.map(t => t.id), ['zone', 'district']);
+  assert.equal(q.validAnswerSet('giocatori', validPlayerAnswers(), undefined, { zone: 'Roma', district: 'Prati' }), true);
+  assert.equal(q.validAnswerSet('giocatori', validPlayerAnswers(), undefined, { district: 'x'.repeat(81) }), false);
+  assert.match(all[11].title, /Grazie per le tue risposte/);
+  assert.match(all[11].hint, /3 domande su di te/);
+  assert.equal(q.validAnswerSet('giocatori', { ...validPlayerAnswers(), difficulties: ['none', 'unavailable'] }), false);
   assert.equal(q.validAnswerSet('giocatori', { ...validPlayerAnswers(), sameChannel: ['never'] }), false);
   const skipped = validPlayerAnswers(); delete skipped.bookingChannel; delete skipped.sameChannel;
   assert.equal(q.validAnswerSet('giocatori', skipped), true);
@@ -408,10 +417,9 @@ test('players open on the first question without the question count; clubs keep 
 });
 
 test('players see a bare progress bar only on the first 11 questions', () => {
-  assert.deepEqual(q.progressFor('giocatori', 0, 14), { value: 0, max: 11, label: false });
-  assert.deepEqual(q.progressFor('giocatori', 10, 14), { value: 10, max: 11, label: false });
-  assert.equal(q.progressFor('giocatori', 11, 14), null);
-  assert.equal(q.progressFor('giocatori', 13, 14), null);
+  assert.deepEqual(q.progressFor('giocatori', 0, 12), { value: 0, max: 11, label: false });
+  assert.deepEqual(q.progressFor('giocatori', 10, 12), { value: 10, max: 11, label: false });
+  assert.equal(q.progressFor('giocatori', 11, 12), null);
   assert.deepEqual(q.progressFor('circoli', 3, 7), { value: 3, max: 7, label: true });
   const survey = fs.readFileSync('components/research/Survey.tsx', 'utf8');
   assert.match(survey, /progressFor\(audience, step, total\)/);

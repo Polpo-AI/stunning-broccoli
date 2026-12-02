@@ -5,7 +5,7 @@ export type Texts = Record<string, string>;
 export type Option = { value: string; label: string };
 export type Field = { id: string; label: string; options: Option[]; multi?: boolean; max?: number; exclusive?: string[]; scale?: boolean; optional?: boolean; other?: string };
 export type OpenText = { id: string; label: string; placeholder: string; max: number };
-export type Question = { number: string; title: string; hint: string; fields: Field[]; detail?: boolean; text?: OpenText };
+export type Question = { number: string; title: string; hint: string; fields: Field[]; detail?: boolean; texts?: OpenText[] };
 const options = (items: string[]): Option[] => items.map(item => { const [value, label] = item.split('|'); return { value, label }; });
 const field = (id: string, label: string, items: string[], extra: Partial<Field> = {}): Field => ({ id, label, options: options(items), ...extra });
 const skip = 'skip|Preferisco non rispondere';
@@ -75,14 +75,19 @@ export function questions(audience: Audience, answers: Answers): Question[] {
         ...(answers.sameChannel?.[0] === 'no' ? [field('changeChannel', 'Con quale canale hai chiesto la modifica?', channels)] : []),
       ] },
       { number: '06', title: 'Per l’ultima partita o lezione, quali comunicazioni hai ricevuto?', hint: '“Conferma” = prenotazione accettata; “promemoria” = messaggio ricevuto prima dell’appuntamento.', fields: [field('notices', 'Comunicazioni ricevute', ['both|Conferma e promemoria', 'confirmation|Solo conferma', 'reminder|Solo promemoria', 'neither|Nessuna delle due'])] },
-      { number: '07', title: 'Negli ultimi 3 mesi, quali difficoltà hai incontrato nel prenotare o modificare una prenotazione?', hint: 'Puoi selezionare più risposte.', fields: [field('difficulties', 'Difficoltà incontrate', ['late_reply|Risposta tardiva', 'unavailable|Orario non disponibile', 'wrong_slot|Errore su data/orario', 'hard_change|Cambio o cancellazione difficili', 'none|Nessuna difficoltà', 'other|Altro'], { multi: true, exclusive: ['none'], other: 'other' })] },
+      { number: '07', title: 'Negli ultimi 3 mesi, quali difficoltà hai incontrato nel prenotare o modificare una prenotazione?', hint: 'Puoi selezionare più risposte.', fields: [field('difficulties', 'Difficoltà incontrate', ['unavailable|Orario non disponibile', 'wrong_slot|Errore su data/orario', 'hard_change|Cambio o cancellazione difficili', 'none|Nessuna difficoltà', 'other|Altro'], { multi: true, exclusive: ['none'], other: 'other' })] },
       { number: '08', title: 'L’ultima volta che non potevi partecipare a una partita o lezione già organizzata, cosa hai fatto?', hint: 'Puoi selezionare più risposte.', fields: [field('absence', 'Cosa hai fatto', ['told_players|Ho avvisato i giocatori', 'contacted_club|Ho contattato il circolo / maestro', 'substitute|Ho cercato un sostituto', 'changed_booking|Ho modificato / cancellato la prenotazione', 'nothing|Non ho fatto nulla', 'never|Non mi è mai capitato'], { multi: true, exclusive: ['nothing', 'never'] })] },
       { number: '09', title: 'Per l’ultima partita organizzata con altre persone, come vi siete coordinati?', hint: 'Se fai solo lezioni individuali o non organizzi tu le partite, scegli l’ultima risposta.', fields: [field('coordination', 'Come vi siete coordinati', ['group_chat|Chat di gruppo', 'calls|Telefonate', 'app|App o piattaforma sportiva', 'club|Con l’aiuto del circolo', 'other|Altro', 'none|Non ho organizzato partite con altre persone'])] },
       { number: '10', title: 'Come hai conosciuto il circolo o i circoli dove giochi?', hint: 'Se frequenti più circoli, pensa a come hai scoperto quello principale.', fields: [field('discovery', 'Come hai conosciuto il circolo', ['friends|Amici / passaparola', 'web|Ricerca web / mappe', 'social|Social network', 'platform|Piattaforma sportiva o di prenotazione', 'ads|Pubblicità', 'nearby|Passando nelle vicinanze', 'other|Altro'])] },
       { number: '11', title: 'In fase di prenotazione, quali delle seguenti possibilità ti sarebbero più utili?', hint: 'Puoi selezionare più opzioni.', fields: [field('features', 'Possibilità più utili', ['availability|Vedere subito le disponibilità dei campi', 'instant_confirmation|Ricevere conferma immediata', 'self_service|Modificare o cancellare in autonomia', 'find_players|Trovare giocatori per completare una partita', 'reminder|Ricevere un promemoria', 'human|Contattare facilmente una persona', 'none|Nessuna in particolare', 'other|Altro'], { multi: true, exclusive: ['none'], other: 'other' })] },
-      { number: '12', title: 'Qual è la tua fascia d’età?', hint: 'Serve anche a verificare l’età minima per partecipare (14 anni). Le due domande successive sono facoltative.', fields: [field('age', 'Fascia d’età', ['under_14|Meno di 14 anni', '14_17|14–17', '18_24|18–24', '25_34|25–34', '35_44|35–44', '45_54|45–54', '55_64|55–64', '65_plus|65 anni o più'])] },
-      { number: '13', title: 'Sesso', hint: 'Domanda facoltativa.', fields: [field('sex', 'Sesso', ['female|Femminile', 'male|Maschile', 'other|Altro'], { optional: true })] },
-      { number: '14', title: 'In quale quartiere o zona di Roma abiti? Se vivi fuori Roma, indica il comune.', hint: 'Facoltativa. Non indicare via, numero civico o indirizzo preciso.', fields: [], text: { id: 'zone', label: 'Quartiere, zona o comune', placeholder: 'Es. Prati, San Giovanni, Ostia oppure Fiumicino', max: 80 } },
+      // After Q11 the three questions about the player share one closing screen.
+      { number: '12', title: 'Grazie per le tue risposte.', hint: 'In conclusione ti chiediamo 3 domande su di te. La fascia d’età serve anche a verificare l’età minima per partecipare (14 anni); le altre due sono facoltative.', fields: [
+        field('age', 'Qual è la tua fascia d’età?', ['under_14|Meno di 14 anni', '14_17|14–17', '18_24|18–24', '25_34|25–34', '35_44|35–44', '45_54|45–54', '55_64|55–64', '65_plus|65 anni o più']),
+        field('sex', 'Sesso', ['female|Femminile', 'male|Maschile', 'other|Altro'], { optional: true }),
+      ], texts: [
+        { id: 'zone', label: 'In quale città o comune abiti?', placeholder: 'Es. Roma oppure Fiumicino', max: 80 },
+        { id: 'district', label: 'In quale quartiere?', placeholder: 'Es. Prati, San Giovanni, Ostia. Non indicare via o numero civico.', max: 80 },
+      ] },
     ];
   }
   const activities = ['messages|Rispondere alle richieste e seguire le conferme', 'booking|Inserire o aggiornare prenotazioni', 'cancellations|Gestire cancellazioni e sostituzioni', 'players|Trovare giocatori per le partite', 'levels|Valutare livelli e abbinamenti', 'admin|Prima nota, pagamenti e riconciliazioni', 'other|Un’altra attività'];
@@ -111,7 +116,7 @@ export function validQuestion(question: Question, answers: Answers): boolean {
 export function textSlots(audience: Audience, answers: Answers): { id: string; max: number }[] {
   return questions(audience, answers).flatMap(question => [
     ...question.fields.filter(field => field.other && answers[field.id]?.includes(field.other)).map(field => ({ id: otherTextId(field.id), max: OTHER_TEXT_MAX })),
-    ...(question.text ? [{ id: question.text.id, max: question.text.max }] : []),
+    ...(question.texts ?? []).map(text => ({ id: text.id, max: text.max })),
   ]);
 }
 
