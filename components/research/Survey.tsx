@@ -4,7 +4,7 @@ import Image from 'next/image';
 import PolpoIcon from '@/components/landing/PolpoIcon';
 import { RESEARCH_PRIVACY_VERSION } from '@/lib/research/privacy';
 import { useEffect, useRef, useState } from 'react';
-import { type Answers, type Audience, type Field, type Texts, ageBandOf, compactAnswers, isScreenedOut, showsQuestionCount, startScreen as firstScreen, isUnderAge, otherTextId, OTHER_TEXT_MAX, questions, relevantTexts, surveyVersion, toggle, updateAnswer, validQuestion } from '@/lib/research/questions';
+import { type Answers, type Audience, type Field, type Texts, ageBandOf, compactAnswers, isScreenedOut, progressFor, showsQuestionCount, startScreen as firstScreen, isUnderAge, otherTextId, OTHER_TEXT_MAX, questions, relevantTexts, surveyVersion, toggle, updateAnswer, validQuestion } from '@/lib/research/questions';
 
 type Screen = 'intro' | 'questions' | 'review' | 'contact' | 'done' | 'screened';
 function Choices({ field, values, onChange, text, onText }: { field: Field; values: string[]; onChange: (values: string[]) => void; text: string; onText: (value: string) => void }) {
@@ -66,6 +66,7 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
   const question = allQuestions[step];
   const total = allQuestions.length;
   const last = total - 1;
+  const progress = progressFor(audience, step, total);
   const version = surveyVersion(audience);
   const adult = ageBand === '18_plus';
   // Optional, multi-choice and free-text questions need an explicit Continue.
@@ -185,8 +186,8 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
               <p className="research-incentive">Se sei maggiorenne e alla fine accetti un breve colloquio, potresti ricevere sconti nei circoli che frequenti: ci stiamo lavorando, non è ancora garantito.</p>
               <p className="research-fine">Circa 3–4 minuti. Per partecipare devi avere almeno 14 anni: la fascia d’età è chiesta alla fine. {collectionEnabled ? <>Le risposte vengono inviate solo dopo il riepilogo e un tuo invio esplicito. <a href="/ricerca/informativa" target="_blank" rel="noopener noreferrer">Leggi l’informativa</a>.</> : 'Questa è una prova privata: usa risposte fittizie, non vengono inviate né salvate.'}</p>
             </div>}
-            <div className="research-progress-label"><span>{showsQuestionCount(audience) ? `Domanda ${step + 1} di ${total}` : ''}</span><span>{Math.round(step / total * 100)}% del percorso</span></div>
-            <progress value={step} max={total} aria-label="Domande completate" />
+            {progress?.label && <div className="research-progress-label"><span>Domanda {step + 1} di {total}</span><span>{Math.round(step / total * 100)}% del percorso</span></div>}
+            {progress && <progress value={progress.value} max={progress.max} aria-label="Avanzamento del questionario" />}
             <h1 ref={title} tabIndex={-1}>{question.title}</h1><p className="research-hint" id="question-hint">{question.hint}</p>
             <form onSubmit={event => { event.preventDefault(); next(); }} aria-describedby="question-hint">
               {question.fields.map(field => <Choices key={field.id} field={field} values={answers[field.id] ?? []} onChange={values => choose(field, values)} text={texts[otherTextId(field.id)] ?? ''} onText={value => setText(otherTextId(field.id), value)} />)}

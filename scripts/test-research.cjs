@@ -407,3 +407,14 @@ test('players open on the first question without the question count; clubs keep 
   assert.match(survey, /disabled=\{!isPlayer && !ageConfirmed\}/);
 });
 
+test('players see a bare progress bar only on the first 11 questions', () => {
+  assert.deepEqual(q.progressFor('giocatori', 0, 14), { value: 0, max: 11, label: false });
+  assert.deepEqual(q.progressFor('giocatori', 10, 14), { value: 10, max: 11, label: false });
+  assert.equal(q.progressFor('giocatori', 11, 14), null);
+  assert.equal(q.progressFor('giocatori', 13, 14), null);
+  assert.deepEqual(q.progressFor('circoli', 3, 7), { value: 3, max: 7, label: true });
+  const survey = fs.readFileSync('components/research/Survey.tsx', 'utf8');
+  assert.match(survey, /progressFor\(audience, step, total\)/);
+  assert.match(survey, /\{progress\?\.label && <div className="research-progress-label">/);
+});
+
