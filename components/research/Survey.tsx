@@ -26,7 +26,11 @@ function Choices({ field, values, onChange, text, onText }: { field: Field; valu
 }
 
 export default function Survey({ audience, collectionEnabled = false }: { audience: Audience; collectionEnabled?: boolean }) {
-  const [screen, setScreen] = useState<Screen>('intro');
+  // Players start straight from the first question; clubs keep the intro with the age check.
+  const startScreen: Screen = audience === 'giocatori' ? 'questions' : 'intro';
+  const [screen, setScreen] = useState<Screen>(startScreen);
+  // Do not steal focus or scroll on page load when the page opens on a question.
+  const skipFocus = useRef(audience === 'giocatori');
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Answers>({});
   const [detail, setDetail] = useState('');
@@ -70,6 +74,7 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
   function setText(id: string, value: string) { setTexts(previous => ({ ...previous, [id]: value })); setSubmissionKey(''); }
   useEffect(() => {
     if (screen === 'intro') return;
+    if (skipFocus.current) { skipFocus.current = false; return; }
     // Move accessibility focus without triggering the browser's unpredictable focus scroll.
     const frame = requestAnimationFrame(() => {
       const heading = title.current;
@@ -87,7 +92,7 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
     return () => cancelAnimationFrame(frame);
   }, [screen, step]);
   function navigate(next: Screen) { clearAdvance(); setError(''); setScreen(next); }
-  function reset() { setScreenedForAge(false); setReceipts([]); setAnswers({}); setDetail(''); setTexts({}); setContactPhone(''); setContactName(''); setAgeBand(''); setConsentAccepted(false); setStep(0); setResponseSaved(false); setContactEmail(''); setResearchContact(false); setContactSaved(false); setSubmissionKey(''); setContactKey(''); navigate('intro'); }
+  function reset() { setScreenedForAge(false); setReceipts([]); setAnswers({}); setDetail(''); setTexts({}); setContactPhone(''); setContactName(''); setAgeBand(''); setConsentAccepted(false); setStep(0); setResponseSaved(false); setContactEmail(''); setResearchContact(false); setContactSaved(false); setSubmissionKey(''); setContactKey(''); navigate(startScreen); }
   function finish() { setAnswers({}); setDetail(''); setTexts({}); setContactPhone(''); setContactName(''); setAgeBand(''); setConsentAccepted(false); setContactEmail(''); setResearchContact(false); setContactKey(''); navigate('done'); }
   function next() {
     clearAdvance();
@@ -175,6 +180,12 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
         <aside className="research-aside"><p className="research-eyebrow">{isPlayer ? 'GIOCATORI' : 'CIRCOLI'}</p><p className="research-aside-title">Prima ascoltare.<br /><em>Poi immaginare.</em></p><p>Non ci sono risposte giuste. Anche “nessun problema” ci aiuta a capire.</p><button className="research-text-button" onClick={reset}>Ricomincia la compilazione</button></aside>
         <div className="research-panel">
           {screen === 'questions' && <>
+            {isPlayer && step === 0 && <div className="research-welcome">
+              <p className="research-eyebrow">IL PUNTO DI VISTA DI CHI GIOCA</p>
+              <p className="research-lead">Stiamo studiando come vengono organizzate le partite e le prenotazioni di padel e tennis. Ci interessano le tue esperienze reali, anche quando tutto funziona bene. Compilazione volontaria; non stiamo vendendo un servizio.</p>
+              <p className="research-incentive">Se sei maggiorenne e alla fine accetti un breve colloquio, potresti ricevere sconti nei circoli che frequenti: ci stiamo lavorando, non è ancora garantito.</p>
+              <p className="research-fine">{total} domande · circa 3–4 minuti. Per partecipare devi avere almeno 14 anni: la fascia d’età è chiesta alla fine. {collectionEnabled ? <>Le risposte vengono inviate solo dopo il riepilogo e un tuo invio esplicito. <a href="/ricerca/informativa" target="_blank" rel="noopener noreferrer">Leggi l’informativa</a>.</> : 'Questa è una prova privata: usa risposte fittizie, non vengono inviate né salvate.'}</p>
+            </div>}
             <div className="research-progress-label"><span>Domanda {step + 1} di {total}</span><span>{Math.round(step / total * 100)}% del percorso</span></div>
             <progress value={step} max={total} aria-label="Domande completate" />
             <h1 ref={title} tabIndex={-1}>{question.title}</h1><p className="research-hint" id="question-hint">{question.hint}</p>
@@ -182,7 +193,7 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
               {question.fields.map(field => <Choices key={field.id} field={field} values={answers[field.id] ?? []} onChange={values => choose(field, values)} text={texts[otherTextId(field.id)] ?? ''} onText={value => setText(otherTextId(field.id), value)} />)}
               {question.text && <label className="research-detail">{question.text.label} <span>(facoltativo, massimo {question.text.max} caratteri)</span><input type="text" maxLength={question.text.max} value={texts[question.text.id] ?? ''} onChange={event => setText(question.text!.id, event.target.value)} placeholder={question.text.placeholder} /></label>}
               {error && <p role="alert" className="research-error">{error}</p>}
-              <div className="research-actions"><button type="button" className="research-secondary" onClick={() => { clearAdvance(); setError(''); step === 0 ? navigate('intro') : setStep(step - 1); }}>Indietro</button>{manual() && <button className="research-primary" type="submit">{step >= last ? 'Rivedi le risposte' : 'Continua'} <PolpoIcon name="outward" /></button>}</div>
+              <div className="research-actions">{isPlayer && step === 0 ? <span /> : <button type="button" className="research-secondary" onClick={() => { clearAdvance(); setError(''); step === 0 ? navigate('intro') : setStep(step - 1); }}>Indietro</button>}{manual() && <button className="research-primary" type="submit">{step >= last ? 'Rivedi le risposte' : 'Continua'} <PolpoIcon name="outward" /></button>}</div>
             </form>
           </>}
           {screen === 'review' && <>
