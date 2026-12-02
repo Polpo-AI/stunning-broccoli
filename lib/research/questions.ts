@@ -15,8 +15,17 @@ export const surveyVersion = (audience: Audience) => SURVEY_VERSIONS[audience];
 /** Free text attached to an "Altro" option is stored under `<fieldId>Other`. */
 export const otherTextId = (fieldId: string) => `${fieldId}Other`;
 export const OTHER_TEXT_MAX = 120;
-/** Q01 "No": the player is thanked and nothing is sent. */
-export const isScreenedOut = (answers: Answers) => answers.sport?.[0] === 'no';
+/** Q01 "No": only Q01 is shown, the player is thanked and nothing is sent. */
+export const playsNoSport = (answers: Answers) => !!answers.sport?.includes('no');
+/** Q12 "Meno di 14 anni": below the minimum age, nothing is sent. */
+export const isUnderAge = (answers: Answers) => answers.age?.[0] === 'under_14';
+export const isScreenedOut = (answers: Answers) => playsNoSport(answers) || isUnderAge(answers);
+/** Consent age band for players, taken from Q12 (asked at the end, not before starting). */
+export function ageBandOf(answers: Answers): '14_17' | '18_plus' | null {
+  const age = answers.age?.[0];
+  if (!age || age === 'under_14') return null;
+  return age === '14_17' ? '14_17' : '18_plus';
+}
 export function toggle(field: Field, current: string[], value: string): string[] {
   if (!field.multi) return [value];
   if (current.includes(value)) return current.filter(item => item !== value);
@@ -37,12 +46,13 @@ export function updateAnswer(answers: Answers, id: string, values: string[]): An
 export function questions(audience: Audience, answers: Answers): Question[] {
   const scale = (id: string, label: string, low: string, high: string, allowSkip = true) => field(id, label, [`1|1 — ${low}`, '2|2', '3|3', '4|4', `5|5 — ${high}`, ...(allowSkip ? ['na|Non applicabile', skip] : [])], { scale: true });
   if (audience === 'giocatori') {
-    const sport = field('sport', 'Sport praticato negli ultimi 3 mesi', ['padel|Padel', 'tennis|Tennis', 'both|Entrambi', 'no|No']);
-    if (isScreenedOut(answers)) return [{ number: '01', title: 'Negli ultimi 3 mesi hai giocato o seguito lezioni di padel o tennis?', hint: 'Considera sia le partite sia le lezioni.', fields: [sport] }];
+    const sport = field('sport', 'Sport praticato negli ultimi 3 mesi', ['padel|Padel', 'tennis|Tennis', 'no|No'], { multi: true, exclusive: ['no'] });
+    const sportHint = 'Considera sia le partite sia le lezioni. Puoi selezionare più risposte.';
+    if (playsNoSport(answers)) return [{ number: '01', title: 'Negli ultimi 3 mesi hai giocato o seguito lezioni di padel o tennis?', hint: sportHint, fields: [sport] }];
     const channels = ['chat|WhatsApp / chat', 'phone|Telefonata alla segreteria', 'club_web|Sito / app del circolo', 'platform|Piattaforma esterna', 'in_person|Di persona'];
     const changed = answers.changes?.length && answers.changes[0] !== 'none';
     return [
-      { number: '01', title: 'Negli ultimi 3 mesi hai giocato o seguito lezioni di padel o tennis?', hint: 'Considera sia le partite sia le lezioni.', fields: [sport] },
+      { number: '01', title: 'Negli ultimi 3 mesi hai giocato o seguito lezioni di padel o tennis?', hint: sportHint, fields: [sport] },
       { number: '02', title: 'Chi ha prenotato la tua ultima partita?', hint: 'Pensa all’ultima partita o lezione che hai fatto.', fields: [field('booker', 'Chi ha prenotato', ['me|Io', 'group|Un’altra persona del gruppo', 'club|La segreteria del circolo', 'coach|Il maestro / istruttore'])] },
       { number: '03', title: 'Attraverso quale canale è stata effettuata la prenotazione della tua ultima partita?', hint: 'Rispondi anche se non hai prenotato tu. Se non conosci il canale, puoi saltare la domanda.', fields: [
         field('bookingChannel', 'Canale di prenotazione', channels, { optional: true }),
@@ -59,7 +69,7 @@ export function questions(audience: Audience, answers: Answers): Question[] {
       { number: '09', title: 'Per l’ultima partita organizzata con altre persone, come vi siete coordinati?', hint: 'Se fai solo lezioni individuali o non organizzi tu le partite, scegli l’ultima risposta.', fields: [field('coordination', 'Come vi siete coordinati', ['group_chat|Chat di gruppo', 'calls|Telefonate', 'app|App o piattaforma sportiva', 'club|Con l’aiuto del circolo', 'other|Altro', 'none|Non ho organizzato partite con altre persone'])] },
       { number: '10', title: 'Come hai conosciuto il circolo o i circoli dove giochi?', hint: 'Se frequenti più circoli, pensa a come hai scoperto quello principale.', fields: [field('discovery', 'Come hai conosciuto il circolo', ['friends|Amici / passaparola', 'web|Ricerca web / mappe', 'social|Social network', 'platform|Piattaforma sportiva o di prenotazione', 'ads|Pubblicità', 'nearby|Passando nelle vicinanze', 'other|Altro'])] },
       { number: '11', title: 'In fase di prenotazione, quali delle seguenti possibilità ti sarebbero più utili?', hint: 'Puoi selezionare più opzioni.', fields: [field('features', 'Possibilità più utili', ['availability|Vedere subito le disponibilità dei campi', 'instant_confirmation|Ricevere conferma immediata', 'self_service|Modificare o cancellare in autonomia', 'find_players|Trovare giocatori per completare una partita', 'reminder|Ricevere un promemoria', 'human|Contattare facilmente una persona', 'none|Nessuna in particolare', 'other|Altro'], { multi: true, exclusive: ['none'], other: 'other' })] },
-      { number: '12', title: 'Qual è la tua fascia d’età?', hint: 'Le ultime tre domande sono facoltative: ci aiutano a leggere i risultati per gruppi di giocatori.', fields: [field('age', 'Fascia d’età', ['under_18|Meno di 18 anni', '18_24|18–24', '25_34|25–34', '35_44|35–44', '45_54|45–54', '55_64|55–64', '65_plus|65 anni o più'], { optional: true })] },
+      { number: '12', title: 'Qual è la tua fascia d’età?', hint: 'Serve anche a verificare l’età minima per partecipare (14 anni). Le due domande successive sono facoltative.', fields: [field('age', 'Fascia d’età', ['under_14|Meno di 14 anni', '14_17|14–17', '18_24|18–24', '25_34|25–34', '35_44|35–44', '45_54|45–54', '55_64|55–64', '65_plus|65 anni o più'])] },
       { number: '13', title: 'Sesso', hint: 'Domanda facoltativa.', fields: [field('sex', 'Sesso', ['female|Femminile', 'male|Maschile', 'other|Altro'], { optional: true })] },
       { number: '14', title: 'In quale quartiere o zona di Roma abiti? Se vivi fuori Roma, indica il comune.', hint: 'Facoltativa. Non indicare via, numero civico o indirizzo preciso.', fields: [], text: { id: 'zone', label: 'Quartiere, zona o comune', placeholder: 'Es. Prati, San Giovanni, Ostia oppure Fiumicino', max: 80 } },
     ];

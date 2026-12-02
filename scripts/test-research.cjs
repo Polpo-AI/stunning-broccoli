@@ -32,7 +32,7 @@ const intake = require('../lib/research/intake.ts');
 const serverConfig = require('../lib/research/server-config.ts');
 
 function validPlayerAnswers() {
-  return { sport: ['padel'], booker: ['me'], bookingChannel: ['chat'], changes: ['1'], sameChannel: ['yes'], notices: ['both'], difficulties: ['late_reply', 'unavailable'], absence: ['told_players'], coordination: ['group_chat'], discovery: ['friends'], features: ['availability', 'reminder'] };
+  return { sport: ['padel'], booker: ['me'], bookingChannel: ['chat'], changes: ['1'], sameChannel: ['yes'], notices: ['both'], difficulties: ['late_reply', 'unavailable'], absence: ['told_players'], coordination: ['group_chat'], discovery: ['friends'], features: ['availability', 'reminder'], age: ['25_34'] };
 }
 function validClubAnswers() {
   return { role: ['manager'], courts: ['3_5'], tools: ['none'], problems: ['none'], mainActivity: ['na'], activeHours: ['na'], incidents: ['na'], satisfaction: ['3'], priority: ['none'], interest: ['no'] };
@@ -88,7 +88,23 @@ test('player exclusive answers and optional questions follow the questionnaire',
   assert.deepEqual(q.toggle(byId('absence'), ['told_players', 'substitute'], 'never'), ['never']);
   assert.deepEqual(q.toggle(byId('absence'), ['nothing'], 'substitute'), ['substitute']);
   assert.deepEqual(q.toggle(byId('features'), ['availability'], 'none'), ['none']);
-  for (const id of ['bookingChannel', 'sameChannel', 'age', 'sex']) assert.equal(byId(id).optional, true);
+  for (const id of ['bookingChannel', 'sameChannel', 'sex']) assert.equal(byId(id).optional, true);
+  // Q01 is multiple choice with "No" exclusive; Q12 is required because it carries the minimum-age check.
+  assert.equal(byId('sport').multi, true);
+  assert.deepEqual(q.toggle(byId('sport'), ['padel'], 'tennis'), ['padel', 'tennis']);
+  assert.deepEqual(q.toggle(byId('sport'), ['padel', 'tennis'], 'no'), ['no']);
+  assert.equal(byId('age').optional, undefined);
+  assert.equal(q.validAnswerSet('giocatori', { ...validPlayerAnswers(), sport: ['padel', 'tennis'] }), true);
+  assert.equal(q.validAnswerSet('giocatori', { ...validPlayerAnswers(), sport: ['padel', 'no'] }), false);
+  const noAge = validPlayerAnswers(); delete noAge.age;
+  assert.equal(q.validAnswerSet('giocatori', noAge), false);
+  assert.equal(q.validAnswerSet('giocatori', { ...validPlayerAnswers(), age: ['under_14'] }), false);
+  assert.equal(q.isScreenedOut({ age: ['under_14'] }), true);
+  assert.equal(q.questions('giocatori', { age: ['under_14'] }).length, 14);
+  assert.equal(q.ageBandOf({ age: ['14_17'] }), '14_17');
+  assert.equal(q.ageBandOf({ age: ['65_plus'] }), '18_plus');
+  assert.equal(q.ageBandOf({ age: ['under_14'] }), null);
+  assert.equal(q.ageBandOf({}), null);
   assert.equal(all[13].text.id, 'zone');
   assert.equal(q.validAnswerSet('giocatori', { ...validPlayerAnswers(), difficulties: ['none', 'late_reply'] }), false);
   assert.equal(q.validAnswerSet('giocatori', { ...validPlayerAnswers(), sameChannel: ['never'] }), false);
@@ -283,8 +299,8 @@ test('SQL migration isolates tables, enables RLS, limits grants, retains data, a
 test('consent, privacy version and supported age bands are required before any write', async () => {
   const writes = [];
   const service = intake.createResearchIntake(fakeConfig, {response: async value => { writes.push(value); return {code:'accepted', response_id:'11111111-1111-4111-8111-111111111111'}; }, contact: async () => { throw Error('unexpected'); }});
-  const base = {audience:'giocatori', surveyVersion:q.surveyVersion('giocatori'), answers:validPlayerAnswers(), ageConfirmed:true, ageBand:'14_17', consentAccepted:true, privacyVersion:'padel-research-privacy-v2', idempotencyKey:idempotencyKey(), website:''};
-  for (const change of [{consentAccepted:false}, {ageBand:'under_14'}, {ageBand:''}, {privacyVersion:'old'}, {ageConfirmed:false}]) assert.equal((await service.response(request('',{...base,...change}))).status,422);
+  const base = {audience:'giocatori', surveyVersion:q.surveyVersion('giocatori'), answers:{...validPlayerAnswers(), age:['14_17']}, ageConfirmed:true, ageBand:'14_17', consentAccepted:true, privacyVersion:'padel-research-privacy-v2', idempotencyKey:idempotencyKey(), website:''};
+  for (const change of [{consentAccepted:false}, {ageBand:'under_14'}, {ageBand:''}, {privacyVersion:'old'}, {ageConfirmed:false}, {ageBand:'18_plus'}, {answers:{...validPlayerAnswers(), age:['under_14']}}]) assert.equal((await service.response(request('',{...base,...change}))).status,422);
   assert.equal(writes.length,0);
   assert.equal((await service.response(request('',base))).status,202);
   assert.equal(writes[0].age_band,'14_17');
@@ -316,7 +332,7 @@ test('both current browser payloads persist with the same questionnaire version'
   });
   for (const [audience,answers] of [['giocatori',validPlayerAnswers()],['circoli',validClubAnswers()]]) {
     for (const ageBand of ['14_17','18_plus']) {
-      const body={audience,answers,surveyVersion:q.surveyVersion(audience),ageBand,ageConfirmed:true,consentAccepted:true,privacyVersion:'padel-research-privacy-v2',idempotencyKey:idempotencyKey(),website:'',...(audience==='circoli'?{detail:''}:{})};
+      const body={audience,answers:audience==='giocatori'?{...answers,age:[ageBand==='14_17'?'14_17':'25_34']}:answers,surveyVersion:q.surveyVersion(audience),ageBand,ageConfirmed:true,consentAccepted:true,privacyVersion:'padel-research-privacy-v2',idempotencyKey:idempotencyKey(),website:'',...(audience==='circoli'?{detail:''}:{})};
       const response=await service.response(request('',body));
       assert.equal(response.status,202,JSON.stringify(await response.json()));
       assert.equal(saved.at(-1).survey_version,q.surveyVersion(audience));
