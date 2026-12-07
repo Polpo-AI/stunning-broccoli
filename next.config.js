@@ -8,7 +8,7 @@ const nextConfig = {
     { source: '/portfolio/:path*', destination: '/#soluzioni', permanent: true },
   ]; },
   // Image optimization Next.js: serve AVIF/WebP responsive automaticamente
-  // (su Vercel è incluso; su Netlify serve @netlify/plugin-nextjs già presente).
+  // (incluso nel runtime Vercel).
   images: {
     formats: ['image/avif', 'image/webp'],
     deviceSizes: [375, 640, 750, 828, 1080, 1200, 1920],
