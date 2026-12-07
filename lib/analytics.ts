@@ -126,18 +126,21 @@ export function startAnalytics(ids: { ga: string | null; clarity: string | null 
     if (s.ga !== ids.ga) {
       s.ga = ids.ga;
       gtag('js', new Date());
-      // URL senza query né frammento per tutti gli hit: niente dati personali finiti per errore in un link.
-      // Il page_view del caricamento lo invia la config (che ignora page_referrer impostato con 'set',
-      // quindi va passato anche qui); i cambi di percorso successivi li invia trackPageView.
+      // URL ripulito per tutti gli hit: niente dati personali finiti per errore in un link.
+      // Il page_view automatico della config ignora page_location (verificato in produzione il 07/12/2026:
+      // partiva con l'URL completo), quindi è spento e il page_view del caricamento lo inviamo noi;
+      // i cambi di percorso successivi li invia trackPageView.
       const context = cleanPageContext(window.location.href, document.referrer);
       s.context = context;
       gtag('set', context);
       gtag('config', ids.ga, {
         ...context,
+        send_page_view: false,
         allow_google_signals: false,
         allow_ad_personalization_signals: false,
         cookie_flags: 'SameSite=Lax;Secure',
       });
+      gtag('event', 'page_view', { ...context, page_title: document.title.slice(0, MAX_PARAM_LENGTH) });
       addScript(`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(ids.ga)}`, 'polpo-ga4');
     }
   }
@@ -219,7 +222,11 @@ export function sanitizeParams(params: EventParams = {}): Record<string, string 
   return clean;
 }
 
-/** Solo origine e percorso: query, frammento e credenziali non arrivano mai a GA4. */
+/**
+ * Solo origine e percorso: query (utm compresi), frammento e credenziali non arrivano mai a GA4.
+ * I valori utm sono testo libero (un nome passa qualsiasi filtro): se serviranno campagne,
+ * conservare solo valori di una lista nota, non i parametri in sé.
+ */
 export function cleanPageUrl(href: string): string | undefined {
   try {
     const url = new URL(href);
@@ -240,7 +247,7 @@ export function cleanPageContext(href: string, referrer: string): { page_locatio
   return { ...(location ? { page_location: location } : {}), page_referrer: ref };
 }
 
-/** page_view manuale ai cambi di percorso lato client (quello del caricamento lo invia la config), con URL ripulito. */
+/** page_view manuale ai cambi di percorso lato client (quello del caricamento lo invia startAnalytics), con URL ripulito. */
 export function trackPageView(previousHref?: string) {
   if (typeof window === 'undefined') return;
   const s = window.__polpoAnalytics;
