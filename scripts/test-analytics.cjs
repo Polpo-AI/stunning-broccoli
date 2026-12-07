@@ -60,6 +60,10 @@ test('URL inviati a GA4 senza query, frammento o referrer esterno completo',()=>
   assert.deepEqual(a.cleanPageContext('https://polpo-ai.com/metodo','https://polpo-ai.com/contatti?email=a@b.it'),{page_location:'https://polpo-ai.com/metodo',page_referrer:'https://polpo-ai.com/contatti'});
   assert.equal(a.cleanPageContext('https://polpo-ai.com/','').page_referrer,'');
 });
+test('parametri utm conservati per le campagne, ripuliti; il resto della query scartato',()=>{
+  assert.equal(a.cleanPageUrl('https://polpo-ai.com/settori?v=1&utm_source=linkedin&utm_medium=social&utm_campaign=padel%20dicembre&fbclid=abc#x'),'https://polpo-ai.com/settori?utm_source=linkedin&utm_medium=social&utm_campaign=padel+dicembre');
+  assert.equal(a.cleanPageUrl('https://polpo-ai.com/?utm_source=mario@example.com&utm_term=3331234567&utm_content='+'x'.repeat(101)),'https://polpo-ai.com/');
+});
 test('page_view manuale con URL ripulito, mai senza consenso o nei percorsi riservati',()=>{
   const calls=[];global.window={location:{pathname:'/contatti',href:'https://polpo-ai.com/contatti?tel=3331234567'},gtag:(...x)=>calls.push(x),__polpoAnalytics:{ga:'G-PCBG858X6H',granted:false}};
   global.document={referrer:'',title:'Contatti'};
@@ -70,14 +74,19 @@ test('page_view manuale con URL ripulito, mai senza consenso o nei percorsi rise
   assert.equal(JSON.stringify(calls).includes('333'),false);
   delete global.window;delete global.document;
 });
-test('la config GA4 (che invia il page_view del caricamento) riceve URL e referrer ripuliti',()=>{
+test('al caricamento: config senza page_view automatico e un solo page_view con URL e referrer ripuliti',()=>{
   const head={appendChild(){}};
   global.window={location:{href:'https://polpo-ai.com/contatti?tel=3331234567',pathname:'/contatti'}};
-  global.document={referrer:'https://polpo-ai.com/?email=a@b.it',head,getElementById:()=>null,createElement:()=>({})};
+  global.document={referrer:'https://polpo-ai.com/?email=a@b.it',title:'Contatti',head,getElementById:()=>null,createElement:()=>({})};
   a.startAnalytics({ga:'G-PCBG858X6H',clarity:null});
-  const config=window.dataLayer.map(x=>Array.from(x)).find(x=>x[0]==='config');
+  const layer=window.dataLayer.map(x=>Array.from(x));
+  const config=layer.find(x=>x[0]==='config');
   assert.equal(config[2].page_location,'https://polpo-ai.com/contatti');
   assert.equal(config[2].page_referrer,'https://polpo-ai.com/');
+  assert.equal(config[2].send_page_view,false);
+  const views=layer.filter(x=>x[0]==='event'&&x[1]==='page_view');
+  assert.deepEqual(views,[['event','page_view',{page_location:'https://polpo-ai.com/contatti',page_referrer:'https://polpo-ai.com/',page_title:'Contatti'}]]);
+  assert.ok(layer.indexOf(views[0])>layer.indexOf(config));
   assert.equal(JSON.stringify(window.dataLayer.map(x=>Array.from(x))).match(/333|a@b/),null);
   delete global.window;delete global.document;
 });
