@@ -139,11 +139,12 @@ export default function SiteAnalytics() {
 
   const active = enabled && choice === 'granted' && !privatePath;
   useEffect(() => { if (active) startAnalytics(ids); }, [active]);
-  // page_view manuale (send_page_view: false): URL ripulito, referrer interno = pagina precedente.
+  // Il primo page_view lo invia la config di GA4; qui solo i cambi di percorso successivi
+  // (i page_view automatici da cronologia sono spenti nello stream GA4), con referrer = pagina precedente.
   const previousHref = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (!active) return;
-    trackPageView(previousHref.current);
+    if (!active) { previousHref.current = undefined; return; }
+    if (previousHref.current !== undefined) trackPageView(previousHref.current);
     previousHref.current = window.location.href;
   }, [active, pathname]);
   useEngagementTracking(active, pathname);

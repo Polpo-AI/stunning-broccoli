@@ -76,7 +76,7 @@ declare global {
     dataLayer?: unknown[];
     gtag?: Gtag;
     clarity?: ClarityFn;
-    __polpoAnalytics?: { ga?: string; clarity?: string; granted: boolean };
+    __polpoAnalytics?: { ga?: string; clarity?: string; granted: boolean; context?: { page_location?: string; page_referrer: string } };
   }
 }
 
@@ -126,14 +126,17 @@ export function startAnalytics(ids: { ga: string | null; clarity: string | null 
     if (s.ga !== ids.ga) {
       s.ga = ids.ga;
       gtag('js', new Date());
-      // URL senza query né frammento per tutti gli hit (anche quelli automatici): niente dati personali
-      // finiti per errore in un link. Il page_view lo invia trackPageView, non la config.
-      gtag('set', cleanPageContext(window.location.href, document.referrer));
+      // URL senza query né frammento per tutti gli hit: niente dati personali finiti per errore in un link.
+      // Il page_view del caricamento lo invia la config (che ignora page_referrer impostato con 'set',
+      // quindi va passato anche qui); i cambi di percorso successivi li invia trackPageView.
+      const context = cleanPageContext(window.location.href, document.referrer);
+      s.context = context;
+      gtag('set', context);
       gtag('config', ids.ga, {
+        ...context,
         allow_google_signals: false,
         allow_ad_personalization_signals: false,
         cookie_flags: 'SameSite=Lax;Secure',
-        send_page_view: false,
       });
       addScript(`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(ids.ga)}`, 'polpo-ga4');
     }
@@ -237,12 +240,13 @@ export function cleanPageContext(href: string, referrer: string): { page_locatio
   return { ...(location ? { page_location: location } : {}), page_referrer: ref };
 }
 
-/** page_view manuale a ogni cambio di percorso, con URL ripulito. */
+/** page_view manuale ai cambi di percorso lato client (quello del caricamento lo invia la config), con URL ripulito. */
 export function trackPageView(previousHref?: string) {
   if (typeof window === 'undefined') return;
   const s = window.__polpoAnalytics;
   if (!s?.granted || !s.ga || !window.gtag || isPrivatePath(window.location.pathname)) return;
   const context = cleanPageContext(window.location.href, previousHref ?? document.referrer);
+  s.context = context;
   window.gtag('set', context);
   window.gtag('event', 'page_view', { ...context, page_title: document.title.slice(0, MAX_PARAM_LENGTH) });
 }
@@ -253,7 +257,8 @@ export function trackEvent(name: string, params?: EventParams) {
   const s = window.__polpoAnalytics;
   if (!s?.granted || isPrivatePath(window.location.pathname)) return;
   if (!/^[a-z][a-z0-9_]{0,39}$/.test(name)) return;
-  if (s.ga && window.gtag) window.gtag('event', name, sanitizeParams(params));
+  // La config prevale su 'set': ogni evento porta il contesto della pagina corrente, già ripulito.
+  if (s.ga && window.gtag) window.gtag('event', name, { ...sanitizeParams(params), ...(s.context ?? {}) });
   if (s.clarity && window.clarity) window.clarity('event', name);
 }
 

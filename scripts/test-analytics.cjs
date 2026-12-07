@@ -70,3 +70,21 @@ test('page_view manuale con URL ripulito, mai senza consenso o nei percorsi rise
   assert.equal(JSON.stringify(calls).includes('333'),false);
   delete global.window;delete global.document;
 });
+test('la config GA4 (che invia il page_view del caricamento) riceve URL e referrer ripuliti',()=>{
+  const head={appendChild(){}};
+  global.window={location:{href:'https://polpo-ai.com/contatti?tel=3331234567',pathname:'/contatti'}};
+  global.document={referrer:'https://polpo-ai.com/?email=a@b.it',head,getElementById:()=>null,createElement:()=>({})};
+  a.startAnalytics({ga:'G-PCBG858X6H',clarity:null});
+  const config=window.dataLayer.map(x=>Array.from(x)).find(x=>x[0]==='config');
+  assert.equal(config[2].page_location,'https://polpo-ai.com/contatti');
+  assert.equal(config[2].page_referrer,'https://polpo-ai.com/');
+  assert.equal(JSON.stringify(window.dataLayer.map(x=>Array.from(x))).match(/333|a@b/),null);
+  delete global.window;delete global.document;
+});
+test('gli eventi dopo un cambio di percorso portano il contesto della pagina corrente, ripulito',()=>{
+  const calls=[];global.window={location:{pathname:'/contatti',href:'https://polpo-ai.com/contatti?nome=Mario'},gtag:(...x)=>calls.push(x),__polpoAnalytics:{ga:'G-PCBG858X6H',granted:true}};
+  global.document={referrer:'',title:'Contatti'};
+  a.trackPageView('https://polpo-ai.com/?q=1');a.trackEvent('cta_click',{cta_text:'Invia'});
+  assert.deepEqual(calls.at(-1),['event','cta_click',{cta_text:'Invia',page_location:'https://polpo-ai.com/contatti',page_referrer:'https://polpo-ai.com/'}]);
+  delete global.window;delete global.document;
+});
