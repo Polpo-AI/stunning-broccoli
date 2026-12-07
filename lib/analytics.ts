@@ -76,7 +76,7 @@ declare global {
     dataLayer?: unknown[];
     gtag?: Gtag;
     clarity?: ClarityFn;
-    __polpoAnalytics?: { ga?: string; clarity?: string; granted: boolean };
+    __polpoAnalytics?: { ga?: string; clarity?: string; granted: boolean; context?: { page_location?: string; page_referrer: string } };
   }
 }
 
@@ -130,6 +130,7 @@ export function startAnalytics(ids: { ga: string | null; clarity: string | null 
       // Il page_view del caricamento lo invia la config (che ignora page_referrer impostato con 'set',
       // quindi va passato anche qui); i cambi di percorso successivi li invia trackPageView.
       const context = cleanPageContext(window.location.href, document.referrer);
+      s.context = context;
       gtag('set', context);
       gtag('config', ids.ga, {
         ...context,
@@ -245,6 +246,7 @@ export function trackPageView(previousHref?: string) {
   const s = window.__polpoAnalytics;
   if (!s?.granted || !s.ga || !window.gtag || isPrivatePath(window.location.pathname)) return;
   const context = cleanPageContext(window.location.href, previousHref ?? document.referrer);
+  s.context = context;
   window.gtag('set', context);
   window.gtag('event', 'page_view', { ...context, page_title: document.title.slice(0, MAX_PARAM_LENGTH) });
 }
@@ -255,7 +257,8 @@ export function trackEvent(name: string, params?: EventParams) {
   const s = window.__polpoAnalytics;
   if (!s?.granted || isPrivatePath(window.location.pathname)) return;
   if (!/^[a-z][a-z0-9_]{0,39}$/.test(name)) return;
-  if (s.ga && window.gtag) window.gtag('event', name, sanitizeParams(params));
+  // La config prevale su 'set': ogni evento porta il contesto della pagina corrente, già ripulito.
+  if (s.ga && window.gtag) window.gtag('event', name, { ...sanitizeParams(params), ...(s.context ?? {}) });
   if (s.clarity && window.clarity) window.clarity('event', name);
 }
 

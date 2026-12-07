@@ -81,3 +81,10 @@ test('la config GA4 (che invia il page_view del caricamento) riceve URL e referr
   assert.equal(JSON.stringify(window.dataLayer.map(x=>Array.from(x))).match(/333|a@b/),null);
   delete global.window;delete global.document;
 });
+test('gli eventi dopo un cambio di percorso portano il contesto della pagina corrente, ripulito',()=>{
+  const calls=[];global.window={location:{pathname:'/contatti',href:'https://polpo-ai.com/contatti?nome=Mario'},gtag:(...x)=>calls.push(x),__polpoAnalytics:{ga:'G-PCBG858X6H',granted:true}};
+  global.document={referrer:'',title:'Contatti'};
+  a.trackPageView('https://polpo-ai.com/?q=1');a.trackEvent('cta_click',{cta_text:'Invia'});
+  assert.deepEqual(calls.at(-1),['event','cta_click',{cta_text:'Invia',page_location:'https://polpo-ai.com/contatti',page_referrer:'https://polpo-ai.com/'}]);
+  delete global.window;delete global.document;
+});
