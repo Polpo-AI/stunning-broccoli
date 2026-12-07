@@ -1,11 +1,11 @@
 // Provenienza di una richiesta di consulenza: da dove è arrivata la visita che ha portato al modulo.
 // Raccolta solo nella memoria della pagina (niente cookie né storage) e inviata soltanto con il modulo.
-// Niente testo libero dall'URL: pagine dalla sitemap, dominio del referrer, utm da liste di valori ammessi.
+// Niente testo libero dall'URL o dal referrer: pagine dalla sitemap, sito di provenienza e utm da liste di valori ammessi.
 
 export type Attribution = {
   landingPath: string;   // prima pagina aperta in questa visita
   previousPath: string;  // pagina da cui si è arrivati a /contatti
-  referrerHost: string;  // dominio del sito esterno di provenienza
+  referrerHost: string;  // sito esterno di provenienza, ricondotto a un nome della lista (o "altro")
   utmSource: string;
   utmMedium: string;
   utmCampaign: string;
@@ -20,7 +20,38 @@ export const UTM_MEDIUMS = ['cpc', 'paid_social', 'social', 'email', 'referral',
 export const UTM_CAMPAIGNS: readonly string[] = [];
 
 const PATH = /^\/[a-z0-9-]{0,80}$/;
-const HOST = /^(?=.{1,100}$)[a-z0-9-]+(\.[a-z0-9-]+)+$/;
+
+/**
+ * Siti di provenienza riconosciuti. Un hostname può contenere qualsiasi cosa (anche un nome o un telefono
+ * in un sottodominio), quindi non viene mai conservato: si conserva solo il nome della voce, altrimenti "altro".
+ */
+const REFERRERS: readonly [string, RegExp][] = [
+  ['gemini', /(^|\.)gemini\.google\.com$/],
+  ['google', /(^|\.)google\.[a-z]{2,3}(\.[a-z]{2})?$/],
+  ['bing', /(^|\.)bing\.com$/],
+  ['duckduckgo', /(^|\.)duckduckgo\.com$/],
+  ['yahoo', /(^|\.)yahoo\.[a-z]{2,3}(\.[a-z]{2})?$/],
+  ['ecosia', /(^|\.)ecosia\.org$/],
+  ['linkedin', /(^|\.)(linkedin\.com|lnkd\.in)$/],
+  ['facebook', /(^|\.)(facebook\.com|fb\.com)$/],
+  ['instagram', /(^|\.)instagram\.com$/],
+  ['x', /(^|\.)(x\.com|twitter\.com|t\.co)$/],
+  ['youtube', /(^|\.)youtube\.com$/],
+  ['tiktok', /(^|\.)tiktok\.com$/],
+  ['whatsapp', /(^|\.)(whatsapp\.com|wa\.me)$/],
+  ['chatgpt', /(^|\.)(chatgpt\.com|chat\.openai\.com)$/],
+  ['perplexity', /(^|\.)perplexity\.ai$/],
+  ['copilot', /(^|\.)copilot\.microsoft\.com$/],
+  ['claude', /(^|\.)claude\.ai$/],
+];
+export const REFERRER_NAMES = [...REFERRERS.map(([name]) => name), 'altro'] as const;
+
+/** Nome del sito di provenienza dalla lista, "altro" se sconosciuto, vuoto se assente. */
+export function referrerName(hostname: string): string {
+  const host = hostname.trim().toLowerCase().replace(/\.$/, '');
+  if (!host) return '';
+  return REFERRERS.find(([, pattern]) => pattern.test(host))?.[0] ?? 'altro';
+}
 
 function allowed(value: unknown, list: readonly string[]): string {
   if (typeof value !== 'string' || !value) return '';
@@ -39,11 +70,10 @@ function path(value: unknown, knownPaths?: ReadonlySet<string>): string {
 export function cleanAttribution(input: unknown, knownPaths?: ReadonlySet<string>): Attribution | undefined {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return undefined;
   const v = input as Record<string, unknown>;
-  const host = typeof v.referrerHost === 'string' ? v.referrerHost.trim().toLowerCase().replace(/^www\./, '') : '';
   const result: Attribution = {
     landingPath: path(v.landingPath, knownPaths),
     previousPath: path(v.previousPath, knownPaths),
-    referrerHost: HOST.test(host) ? host : '',
+    referrerHost: allowed(v.referrerHost, REFERRER_NAMES),
     utmSource: allowed(v.utmSource, UTM_SOURCES),
     utmMedium: allowed(v.utmMedium, UTM_MEDIUMS),
     utmCampaign: allowed(v.utmCampaign, UTM_CAMPAIGNS),
@@ -61,15 +91,12 @@ export function attributionFromLanding(href: string, referrer: string): Attribut
     result.utmMedium = allowed(url.searchParams.get('utm_medium'), UTM_MEDIUMS);
     result.utmCampaign = allowed(url.searchParams.get('utm_campaign'), UTM_CAMPAIGNS);
     const ref = referrer ? new URL(referrer) : null;
-    if (ref && /^https?:$/.test(ref.protocol) && ref.hostname !== url.hostname) {
-      const host = ref.hostname.toLowerCase().replace(/^www\./, '');
-      if (HOST.test(host)) result.referrerHost = host;
-    }
+    if (ref && /^https?:$/.test(ref.protocol) && ref.hostname !== url.hostname) result.referrerHost = referrerName(ref.hostname);
   } catch { /* URL o referrer non validi: provenienza vuota */ }
   return result;
 }
 
-/** Riga leggibile per il CRM, per esempio "ingresso /settori · da /metodo · sito google.com · utm linkedin/social". */
+/** Riga leggibile per il CRM, per esempio "ingresso /settori · da /metodo · sito google · utm linkedin/social/-". */
 export function describeAttribution(a: Attribution | undefined): string {
   if (!a) return '';
   const parts = [
