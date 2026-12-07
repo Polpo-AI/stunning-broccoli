@@ -222,24 +222,15 @@ export function sanitizeParams(params: EventParams = {}): Record<string, string 
   return clean;
 }
 
-/** Parametri di campagna conservati nell'URL, perché GA4 attribuisca la sorgente della visita. */
-const CAMPAIGN_PARAMS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'utm_id'];
-
 /**
- * Origine e percorso, più i soli parametri utm_* ripuliti (niente email, telefoni o testi lunghi):
- * il resto della query, il frammento e le credenziali non arrivano mai a GA4.
+ * Solo origine e percorso: query (utm compresi), frammento e credenziali non arrivano mai a GA4.
+ * I valori utm sono testo libero (un nome passa qualsiasi filtro): se serviranno campagne,
+ * conservare solo valori di una lista nota, non i parametri in sé.
  */
 export function cleanPageUrl(href: string): string | undefined {
   try {
     const url = new URL(href);
-    if (!/^https?:$/.test(url.protocol)) return undefined;
-    const campaign = new URLSearchParams();
-    for (const key of CAMPAIGN_PARAMS) {
-      const value = url.searchParams.get(key)?.replace(/\s+/g, ' ').trim();
-      if (value && value.length <= MAX_PARAM_LENGTH && !EMAIL_LIKE.test(value) && !PHONE_LIKE.test(value)) campaign.set(key, value);
-    }
-    const query = campaign.toString();
-    return url.origin + url.pathname + (query ? `?${query}` : '');
+    return /^https?:$/.test(url.protocol) ? url.origin + url.pathname : undefined;
   } catch {
     return undefined;
   }

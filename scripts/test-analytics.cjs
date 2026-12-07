@@ -60,9 +60,8 @@ test('URL inviati a GA4 senza query, frammento o referrer esterno completo',()=>
   assert.deepEqual(a.cleanPageContext('https://polpo-ai.com/metodo','https://polpo-ai.com/contatti?email=a@b.it'),{page_location:'https://polpo-ai.com/metodo',page_referrer:'https://polpo-ai.com/contatti'});
   assert.equal(a.cleanPageContext('https://polpo-ai.com/','').page_referrer,'');
 });
-test('parametri utm conservati per le campagne, ripuliti; il resto della query scartato',()=>{
-  assert.equal(a.cleanPageUrl('https://polpo-ai.com/settori?v=1&utm_source=linkedin&utm_medium=social&utm_campaign=padel%20dicembre&fbclid=abc#x'),'https://polpo-ai.com/settori?utm_source=linkedin&utm_medium=social&utm_campaign=padel+dicembre');
-  assert.equal(a.cleanPageUrl('https://polpo-ai.com/?utm_source=mario@example.com&utm_term=3331234567&utm_content='+'x'.repeat(101)),'https://polpo-ai.com/');
+test('parametri utm scartati come il resto della query: i valori sono testo libero',()=>{
+  assert.equal(a.cleanPageUrl('https://polpo-ai.com/?utm_campaign=Mario%20Rossi&utm_term=333%2F123%2F4567&utm_source=linkedin'),'https://polpo-ai.com/');
 });
 test('page_view manuale con URL ripulito, mai senza consenso o nei percorsi riservati',()=>{
   const calls=[];global.window={location:{pathname:'/contatti',href:'https://polpo-ai.com/contatti?tel=3331234567'},gtag:(...x)=>calls.push(x),__polpoAnalytics:{ga:'G-PCBG858X6H',granted:false}};
