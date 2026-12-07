@@ -1,3 +1,4 @@
+import {cleanAttribution,type Attribution} from './attribution';
 export const sectors = [
   { id:'sport', label:'Sport e circoli', example:'Le richieste dei giocatori arrivano su WhatsApp e poi ricopiamo tutto in agenda.', object:'sport' },
   { id:'beauty', label:'Beauty', example:'Durante i trattamenti arrivano messaggi per spostare gli appuntamenti.', object:'beauty' },
@@ -25,6 +26,8 @@ export type Consultation = {
  managementSoftware:string; details:string; primaryProblem:Problem|'';
  contact:{name:string;businessName:string;email:string;phone:string;preference:''|'email'|'phone'};
  privacyAccepted:true; marketingOptIn:boolean; website:string;
+ /** Provenienza della visita, già filtrata: assente nelle richieste precedenti. */
+ attribution?:Attribution;
 };
 export type FieldErrors = Record<string,string>;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -50,9 +53,10 @@ export function validateContact(value:unknown):{value:Consultation['contact'];er
  if(preference==='phone'&&!phone)errors['contact.preference']='Aggiungi il telefono per scegliere questo canale.';
  return {value:{name:name||'',businessName:businessName||'',email:email||'',phone:phone||'',preference:preference as Consultation['contact']['preference']},errors};
 }
-export function parseConsultation(input:unknown):{ok:true;value:Consultation}|{ok:false;errors:FieldErrors}{
+/** knownPaths: pagine del sito (sitemap); senza elenco i percorsi della provenienza vengono scartati. */
+export function parseConsultation(input:unknown,knownPaths?:ReadonlySet<string>):{ok:true;value:Consultation}|{ok:false;errors:FieldErrors}{
  if(!record(input))return {ok:false,errors:{form:'Richiesta non valida.'}};
- const errors:FieldErrors={};if(record(input.contact)&&Object.keys(input.contact).some(k=>!['name','businessName','email','phone','preference'].includes(k)))errors.form='Richiesta non valida.';const allowed=['schemaVersion','submissionId','journeyId','sector','problems','primaryProblem','tools','managementSoftware','details','contact','privacyAccepted','marketingOptIn','website'];
+ const errors:FieldErrors={};if(record(input.contact)&&Object.keys(input.contact).some(k=>!['name','businessName','email','phone','preference'].includes(k)))errors.form='Richiesta non valida.';const allowed=['schemaVersion','submissionId','journeyId','sector','problems','primaryProblem','tools','managementSoftware','details','contact','privacyAccepted','marketingOptIn','website','attribution'];
  if(Object.keys(input).some(k=>!allowed.includes(k))||input.schemaVersion!==1)errors.form='Richiesta non valida.';
  if(!isUUID(input.submissionId)||!isUUID(input.journeyId))errors.form='Ricarica il percorso e riprova.';
  if(!sectors.some(x=>x.id===input.sector))errors.sector='Scegli il tuo settore.';
@@ -69,8 +73,9 @@ export function parseConsultation(input:unknown):{ok:true;value:Consultation}|{o
  if(typeof input.marketingOptIn!=='boolean')errors.marketingOptIn='Controlla la scelta facoltativa.';
  if(input.marketingOptIn===true&&!contact.value.email)errors.marketingOptIn='Per gli aggiornamenti email serve un indirizzo email.';
  if(Object.keys(errors).length)return {ok:false,errors};
- return {ok:true,value:{schemaVersion:1,submissionId:String(input.submissionId),journeyId:String(input.journeyId),sector:input.sector as Sector,problems:chosenProblems,primaryProblem:primaryProblem as Problem|'',tools:chosenTools,managementSoftware:chosenTools.includes('management')?managementSoftware||'':'',details:details||'',contact:contact.value,privacyAccepted:true,marketingOptIn:input.marketingOptIn===true,website:''}};
+ return {ok:true,value:{schemaVersion:1,submissionId:String(input.submissionId),journeyId:String(input.journeyId),sector:input.sector as Sector,problems:chosenProblems,primaryProblem:primaryProblem as Problem|'',tools:chosenTools,managementSoftware:chosenTools.includes('management')?managementSoftware||'':'',details:details||'',contact:contact.value,privacyAccepted:true,marketingOptIn:input.marketingOptIn===true,website:'',...withAttribution(cleanAttribution(input.attribution,knownPaths))}};
 }
+const withAttribution=(attribution:Attribution|undefined)=>attribution?{attribution}:{};
 export const eventNames=['start','step_complete','abandon','submit_success','submit_error'] as const;
 export type ConsultationEvent={journeyId:string;event:typeof eventNames[number];step:number};
 export function parseEvent(input:unknown):ConsultationEvent|null{

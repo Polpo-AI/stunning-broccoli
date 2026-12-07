@@ -1,5 +1,6 @@
 import {supportedContactLegalBasis} from './legal-basis';
 import {sectorValues,problemValues,toolValues,commercialProperties} from './crm-mapping';
+import {describeAttribution} from './attribution';
 import type { ServerConfig } from './server-config';
 import { DeliveryError, type Job } from './store';
 
@@ -29,7 +30,7 @@ export class HubSpotClient{
    existing=found.results[0];
   }
   const received=String(Date.parse(job.acquired_at));
-  const props:Record<string,string>={polpo_contact_key:job.contact_key,polpo_settore:sectorValues[job.payload.sector],polpo_prodotto:'automazioni_ai',polpo_origine_richiesta:'analisi_gratuita',polpo_problems:job.payload.problems.join(';'),polpo_strumenti:job.payload.tools.map(t=>toolValues[t]).join(';'),polpo_management_software:job.payload.managementSoftware,polpo_operational_context:job.payload.details,polpo_request_id:job.id,polpo_received_at:received,polpo_business_name:contact.businessName,polpo_full_name:contact.name,polpo_contact_preference:contact.preference||'unspecified',polpo_source:'polpo-ai.com/contatti/mini-consultation',polpo_privacy_version:job.privacy_version,polpo_privacy_ack_at:received,polpo_request_marketing_opt_in:String(job.payload.marketingOptIn)};
+  const props:Record<string,string>={polpo_contact_key:job.contact_key,polpo_settore:sectorValues[job.payload.sector],polpo_prodotto:'automazioni_ai',polpo_origine_richiesta:'analisi_gratuita',polpo_problems:job.payload.problems.join(';'),polpo_strumenti:job.payload.tools.map(t=>toolValues[t]).join(';'),polpo_management_software:job.payload.managementSoftware,polpo_operational_context:job.payload.details,polpo_request_id:job.id,polpo_received_at:received,polpo_business_name:contact.businessName,polpo_full_name:contact.name,polpo_contact_preference:contact.preference||'unspecified',polpo_source:['polpo-ai.com/contatti/mini-consultation',describeAttribution(job.payload.attribution)].filter(Boolean).join(' · '),polpo_privacy_version:job.privacy_version,polpo_privacy_ack_at:received,polpo_request_marketing_opt_in:String(job.payload.marketingOptIn)};
   if(job.payload.primaryProblem)props.polpo_problema_principale=problemValues[job.payload.primaryProblem];
   // Existing operator-managed commercial classifications are preserved. Full
   // answers remain in the request archive and latest-request technical fields.
