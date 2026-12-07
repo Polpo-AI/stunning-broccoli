@@ -7,6 +7,7 @@ import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import SiteMetrics from '@/components/landing/SiteMetrics';
 import SiteAnalytics from '@/components/analytics/SiteAnalytics';
+import LeadAttribution from '@/components/analytics/LeadAttribution';
 import Navbar from '@/components/landing/Navbar';
 import PageChrome from '@/components/landing/PageChrome';
 
@@ -55,6 +56,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <PageChrome>{children}</PageChrome>
         <SiteMetrics />
         <SiteAnalytics />
+        <LeadAttribution />
       </body>
     </html>
   );

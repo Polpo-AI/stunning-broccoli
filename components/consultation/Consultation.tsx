@@ -7,6 +7,7 @@ import {marketingText,marketingAvailable} from '@/lib/consultation/privacy';
 import PolpoIcon from '@/components/landing/PolpoIcon';
 import {testContact,testDetails,testManagement} from '@/lib/consultation/test-fixture';
 import {createTelemetry} from './telemetry';
+import {visitAttribution} from '@/lib/consultation/attribution';
 
 const phaseTitles=['Da quale mondo parti?','Dove si interrompe il flusso?','Con quali strumenti lavori?','Un passaggio, con parole tue.','Mettiamo insieme il tuo racconto.'];
 const phaseLabels=['Il tuo mondo','I passaggi','Gli strumenti','Il tuo racconto','Riepilogo'];
@@ -29,7 +30,8 @@ export default function Consultation({canSubmit,analytics,privacyApproved,testId
   if(Object.keys(validation).length){setErrors(validation);heading.current?.focus();return;}
   const answers={schemaVersion:1 as const,sector:sector as Sector,problems:chosenProblems,primaryProblem:chosenProblems.length===1?chosenProblems[0]:chosenProblems.includes(primaryProblem as Problem)?primaryProblem:'',tools:chosenTools,managementSoftware:management,details,contact:checked.value,privacyAccepted:true as const,marketingOptIn:marketing,website};
   const signature=JSON.stringify(answers);if(submission.current?.signature!==signature)submission.current={key:crypto.randomUUID(),signature};
-  const payload:Payload={...answers,submissionId:submission.current!.key,journeyId:telemetry.current?.journeyId||crypto.randomUUID()};
+  const attribution=testId?undefined:visitAttribution();
+  const payload:Payload={...answers,...(attribution?{attribution}:{}),submissionId:submission.current!.key,journeyId:telemetry.current?.journeyId||crypto.randomUUID()};
   setSending(true);setErrors({});
   try{
    const response=await fetch(testId?'/contatti/prova/invio':'/api/consultation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(12000)});const result=await response.json();

@@ -82,3 +82,33 @@ const {testContact,testDetails,testManagement}=require(path.join(dir,'test-fixtu
 test('production test authentication expires and fails closed without an isolated strong credential',()=>{const now=Date.now(),env={POLPO_CONSULTATION_TEST_ENABLED:'true',POLPO_CONSULTATION_TEST_SECRET:'synthetic-test-secret-'.repeat(3),POLPO_CONSULTATION_TEST_EXPIRES_AT:new Date(now+3600000).toISOString()},c=productionTestConfig(env,now),auth='Basic '+Buffer.from('polpo-test:'+env.POLPO_CONSULTATION_TEST_SECRET).toString('base64');assert.ok(productionTestAuthenticated(auth,c));assert.equal(productionTestAuthenticated(null,c),false);assert.equal(productionTestAuthenticated(auth.replace('Basic','Bearer'),c),false);assert.equal(productionTestAuthenticated(auth,productionTestConfig({...env,POLPO_CONSULTATION_TEST_ENABLED:'false'},now)),false);assert.equal(productionTestAuthenticated(auth,productionTestConfig(env,now+7200000)),false);assert.equal(productionTestConfig({...env,POLPO_CONSULTATION_TEST_EXPIRES_AT:new Date(now+172800000).toISOString()},now).enabled,false);assert.equal(productionTestAuthenticated('Basic '+Buffer.from('polpo-test:'+ 'é'.repeat(64)).toString('base64'),c),false);});
 test('production test policy rejects real identities and free text before durable acquisition',async()=>{const f=fixture();f.contact=testContact(randomUUID());f.details=testDetails;f.managementSoftware=testManagement;const parsed=domain.parseConsultation(f);assert.ok(parsed.ok);assert.ok(syntheticProductionInput(parsed.value));let acquired=0;const good=await intake(request(f),config,{acquire:async()=>{acquired++;return {code:'accepted',request_id:randomUUID()};}},syntheticProductionInput);assert.equal(good.status,202);for(const changed of [{...f,contact:{...f.contact,email:'real@example.com'}},{...f,details:'Actual customer private text'},{...f,contact:{...f.contact,name:'Real Name'}},{...f,marketingOptIn:true}]){const r=await intake(request(changed),config,{acquire:async()=>{acquired++;throw Error('must not store');}},syntheticProductionInput);assert.equal(r.status,422);}assert.equal(acquired,1);});
 test('internal synthetic notifications are visibly labeled as tests',async()=>{let body;const j=job();j.privacy_version='synthetic-production-2026-11-05-v1';await new TeamNotifier(config,async(url,opts)=>{body=JSON.parse(opts.body);return Response.json({id:'test-mail'});}).send(j);assert.ok(body.subject.startsWith('[TEST] '));assert.deepEqual(body.to,['info@polpo-ai.com']);});
+const attr=require(path.join(dir,'attribution.js'));
+const sitePaths=new Set(['/','/settori','/contatti','/metodo']);
+test('provenienza: utm fuori lista diventano altro, percorsi solo dalla sitemap, nessun testo libero',()=>{
+ const a=attr.attributionFromLanding('https://polpo-ai.com/settori?utm_source=LinkedIn&utm_medium=social&utm_campaign=Mario%20Rossi&email=a@b.it','https://www.google.com/search?q=mario+rossi');
+ assert.deepEqual(a,{landingPath:'/settori',previousPath:'',referrerHost:'google.com',utmSource:'linkedin',utmMedium:'social',utmCampaign:'altro'});
+ assert.equal(attr.attributionFromLanding('https://polpo-ai.com/metodo','https://polpo-ai.com/settori').referrerHost,'');
+ const clean=attr.cleanAttribution({landingPath:'/mario-rossi',previousPath:'/metodo',referrerHost:'mario@rossi.it',utmSource:'3331234567',utmMedium:'',utmCampaign:'x'},sitePaths);
+ assert.deepEqual(clean,{landingPath:'',previousPath:'/metodo',referrerHost:'',utmSource:'altro',utmMedium:'',utmCampaign:'altro'});
+ assert.equal(attr.cleanAttribution({landingPath:'/metodo'}),undefined);
+ for(const v of [null,'x',[],{}])assert.equal(attr.cleanAttribution(v,sitePaths),undefined);
+ assert.equal(JSON.stringify(clean).match(/mario|333/),null);
+});
+test('provenienza in memoria: ingresso, pagina precedente e dominio esterno della visita',()=>{
+ attr.noteNavigation('https://polpo-ai.com/?utm_source=google&utm_medium=cpc','https://www.bing.com/');
+ attr.noteNavigation('https://polpo-ai.com/metodo','https://www.bing.com/');
+ attr.noteNavigation('https://polpo-ai.com/contatti','https://www.bing.com/');
+ assert.deepEqual(attr.visitAttribution(),{landingPath:'/',previousPath:'/metodo',referrerHost:'bing.com',utmSource:'google',utmMedium:'cpc',utmCampaign:''});
+});
+test('la provenienza filtrata arriva in archivio e in HubSpot, le richieste senza provenienza restano valide',async()=>{
+ const f=fixture();f.attribution={landingPath:'/settori',previousPath:'/nome-cognome',referrerHost:'google.com',utmSource:'linkedin',utmMedium:'social',utmCampaign:'Mario'};
+ const parsed=domain.parseConsultation(f,sitePaths);assert.equal(parsed.ok,true);
+ assert.deepEqual(parsed.value.attribution,{landingPath:'/settori',previousPath:'',referrerHost:'google.com',utmSource:'linkedin',utmMedium:'social',utmCampaign:'altro'});
+ assert.equal('attribution' in domain.parseConsultation(fixture(),sitePaths).value,false);
+ let stored;const response=await intake(request(f),config,{acquire:async(input)=>{stored=input;return {code:'accepted',request_id:'00000000-0000-4000-8000-000000000001'};}},undefined,sitePaths);
+ assert.equal(response.status,202);assert.equal(stored.attribution.previousPath,'');assert.equal(JSON.stringify(stored.attribution).includes('Mario'),false);
+ const {calls,mock,j}=crmMock();j.payload.attribution=parsed.value.attribution;await new HubSpotClient(config,mock).sync(j);
+ assert.equal(calls.find(c=>c.path.endsWith('/contacts')&&c.method==='POST').body.properties.polpo_source,'polpo-ai.com/contatti/mini-consultation · ingresso /settori · sito google.com · utm linkedin/social/altro');
+ const plain=crmMock();await new HubSpotClient(config,plain.mock).sync(plain.j);
+ assert.equal(plain.calls.find(c=>c.path.endsWith('/contacts')&&c.method==='POST').body.properties.polpo_source,'polpo-ai.com/contatti/mini-consultation');
+});
