@@ -126,10 +126,14 @@ export function startAnalytics(ids: { ga: string | null; clarity: string | null 
     if (s.ga !== ids.ga) {
       s.ga = ids.ga;
       gtag('js', new Date());
+      // URL senza query né frammento per tutti gli hit (anche quelli automatici): niente dati personali
+      // finiti per errore in un link. Il page_view lo invia trackPageView, non la config.
+      gtag('set', cleanPageContext(window.location.href, document.referrer));
       gtag('config', ids.ga, {
         allow_google_signals: false,
         allow_ad_personalization_signals: false,
         cookie_flags: 'SameSite=Lax;Secure',
+        send_page_view: false,
       });
       addScript(`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(ids.ga)}`, 'polpo-ga4');
     }
@@ -210,6 +214,37 @@ export function sanitizeParams(params: EventParams = {}): Record<string, string 
     }
   }
   return clean;
+}
+
+/** Solo origine e percorso: query, frammento e credenziali non arrivano mai a GA4. */
+export function cleanPageUrl(href: string): string | undefined {
+  try {
+    const url = new URL(href);
+    return /^https?:$/.test(url.protocol) ? url.origin + url.pathname : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** page_location e page_referrer ripuliti; un referrer esterno resta solo come origine. */
+export function cleanPageContext(href: string, referrer: string): { page_location?: string; page_referrer: string } {
+  const location = cleanPageUrl(href);
+  let ref = '';
+  try {
+    const r = new URL(referrer);
+    if (/^https?:$/.test(r.protocol)) ref = location && r.origin === new URL(location).origin ? r.origin + r.pathname : r.origin + '/';
+  } catch { /* referrer vuoto o non valido */ }
+  return { ...(location ? { page_location: location } : {}), page_referrer: ref };
+}
+
+/** page_view manuale a ogni cambio di percorso, con URL ripulito. */
+export function trackPageView(previousHref?: string) {
+  if (typeof window === 'undefined') return;
+  const s = window.__polpoAnalytics;
+  if (!s?.granted || !s.ga || !window.gtag || isPrivatePath(window.location.pathname)) return;
+  const context = cleanPageContext(window.location.href, previousHref ?? document.referrer);
+  window.gtag('set', context);
+  window.gtag('event', 'page_view', { ...context, page_title: document.title.slice(0, MAX_PARAM_LENGTH) });
 }
 
 /** Invia un evento a GA4 (e lo marca in Clarity) solo con consenso dato e fuori dai percorsi riservati. */

@@ -52,3 +52,21 @@ test('trackersLoaded vero solo dopo il caricamento di GA4 o Clarity',()=>{
   global.window={__polpoAnalytics:{granted:false}};assert.equal(a.trackersLoaded(),false);
   window.__polpoAnalytics.clarity='zfwo22z9op';assert.equal(a.trackersLoaded(),true);delete global.window;
 });
+test('URL inviati a GA4 senza query, frammento o referrer esterno completo',()=>{
+  assert.equal(a.cleanPageUrl('https://polpo-ai.com/contatti?email=mario@example.com&tel=3331234567#x'),'https://polpo-ai.com/contatti');
+  assert.equal(a.cleanPageUrl('https://user:pw@polpo-ai.com/a?b=1'),'https://polpo-ai.com/a');
+  for(const v of ['','javascript:alert(1)','not a url'])assert.equal(a.cleanPageUrl(v),undefined,v);
+  assert.deepEqual(a.cleanPageContext('https://polpo-ai.com/contatti?nome=Mario%20Rossi','https://www.google.com/search?q=mario+rossi'),{page_location:'https://polpo-ai.com/contatti',page_referrer:'https://www.google.com/'});
+  assert.deepEqual(a.cleanPageContext('https://polpo-ai.com/metodo','https://polpo-ai.com/contatti?email=a@b.it'),{page_location:'https://polpo-ai.com/metodo',page_referrer:'https://polpo-ai.com/contatti'});
+  assert.equal(a.cleanPageContext('https://polpo-ai.com/','').page_referrer,'');
+});
+test('page_view manuale con URL ripulito, mai senza consenso o nei percorsi riservati',()=>{
+  const calls=[];global.window={location:{pathname:'/contatti',href:'https://polpo-ai.com/contatti?tel=3331234567'},gtag:(...x)=>calls.push(x),__polpoAnalytics:{ga:'G-PCBG858X6H',granted:false}};
+  global.document={referrer:'',title:'Contatti'};
+  a.trackPageView();assert.equal(calls.length,0);
+  window.__polpoAnalytics.granted=true;a.trackPageView('https://polpo-ai.com/?email=a@b.it');
+  assert.deepEqual(calls,[['set',{page_location:'https://polpo-ai.com/contatti',page_referrer:'https://polpo-ai.com/'}],['event','page_view',{page_location:'https://polpo-ai.com/contatti',page_referrer:'https://polpo-ai.com/',page_title:'Contatti'}]]);
+  window.location={pathname:'/ricerca/giocatori',href:'https://polpo-ai.com/ricerca/giocatori'};a.trackPageView();assert.equal(calls.length,2);
+  assert.equal(JSON.stringify(calls).includes('333'),false);
+  delete global.window;delete global.document;
+});

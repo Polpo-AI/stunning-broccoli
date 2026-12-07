@@ -6,7 +6,7 @@ import { useReportWebVitals } from 'next/web-vitals';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CONSENT_OPEN_EVENT, CONSENT_STORAGE_KEY, clarityProjectId, crossedScrollThresholds, gaMeasurementId, isPrivatePath,
-  privatePathOf, readConsent, saveConsent, trackersLoaded, sectionName, startAnalytics, stopAnalytics, trackEvent, type ConsentChoice,
+  privatePathOf, readConsent, saveConsent, trackersLoaded, sectionName, startAnalytics, stopAnalytics, trackEvent, trackPageView, type ConsentChoice,
 } from '@/lib/analytics';
 
 const ids = { ga: gaMeasurementId(), clarity: clarityProjectId() };
@@ -139,6 +139,13 @@ export default function SiteAnalytics() {
 
   const active = enabled && choice === 'granted' && !privatePath;
   useEffect(() => { if (active) startAnalytics(ids); }, [active]);
+  // page_view manuale (send_page_view: false): URL ripulito, referrer interno = pagina precedente.
+  const previousHref = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!active) return;
+    trackPageView(previousHref.current);
+    previousHref.current = window.location.href;
+  }, [active, pathname]);
   useEngagementTracking(active, pathname);
 
   // GA4 e Clarity non si spengono in un documento già aperto: verso i percorsi riservati
