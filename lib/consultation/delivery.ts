@@ -16,18 +16,21 @@ export class TeamNotifier{
   const body=await res.json().catch(()=>null);if(!body?.id||typeof body.id!=='string')throw new DeliveryError('NOTIFICATION_INVALID_RESPONSE',true);return body.id;
  }
 }
+const PORTAL_DEFERRED='HUBSPOT_PORTAL_UNAVAILABLE';
 // When the HubSpot portal check fails, CRM sync is deferred for every job but
 // team notifications still go out: the lead is already in the archive.
 export async function crmForRun(crm:Pick<HubSpotClient,'verifyPortal'|'sync'>):Promise<{crm:Pick<HubSpotClient,'sync'>;portalOk:boolean}>{
  try{await crm.verifyPortal();return {crm,portalOk:true};}
- catch{return {crm:{sync:async()=>{throw new DeliveryError('HUBSPOT_PORTAL_UNAVAILABLE',true,300);}},portalOk:false};}
+ catch{return {crm:{sync:async()=>{throw new DeliveryError(PORTAL_DEFERRED,true,300);}},portalOk:false};}
 }
 export async function deliverOne(job:Job,store:Pick<LeadStore,'checkpoint'|'release'>,crm:Pick<HubSpotClient,'sync'>,notifier:Pick<TeamNotifier,'send'>){
  let completed=0,failed=0;
  async function channel(name:'crm'|'notification',action:()=>Promise<{id:string;companyId?:string|null}>){
   const attempts=name==='crm'?job.crm_attempts:job.notification_attempts;
   try{const result=await action();if(!await store.checkpoint(job,name,name==='crm'?'synced':'sent',result.id,null,60,result.companyId||null))throw new DeliveryError('LEASE_LOST',true);completed++;}
-  catch(error){const safe=error instanceof DeliveryError?error:new DeliveryError('DELIVERY_UNAVAILABLE',true);if(safe.code==='LEASE_LOST')throw safe;const permanent=!safe.retryable||attempts>=8;const saved=await store.checkpoint(job,name,permanent?'failed':'pending',null,safe.code,retryDelay(attempts,safe.retryAfter));if(!saved)throw new DeliveryError('LEASE_LOST',true);failed++;}
+  catch(error){const safe=error instanceof DeliveryError?error:new DeliveryError('DELIVERY_UNAVAILABLE',true);if(safe.code==='LEASE_LOST')throw safe;// A deferral for an unverifiable portal is not a delivery attempt on this
+   // request: it never exhausts the budget and waits a fixed interval.
+   const deferred=safe.code===PORTAL_DEFERRED;const permanent=!safe.retryable||(!deferred&&attempts>=8);const saved=await store.checkpoint(job,name,permanent?'failed':'pending',null,safe.code,deferred?safe.retryAfter:retryDelay(attempts,safe.retryAfter));if(!saved)throw new DeliveryError('LEASE_LOST',true);failed++;}
  }
  try{
   if(job.crm_due)await channel('crm',async()=>{const result=await crm.sync(job);return {id:result.contactId,companyId:result.companyId};});
