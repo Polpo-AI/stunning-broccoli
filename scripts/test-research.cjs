@@ -449,3 +449,12 @@ test('Aurora dark resta confinata alla survey giocatori', () => {
     assert.ok(fs.statSync(file).size < 100_000, file);
   }
 });
+
+test('durante l’invio delle risposte la survey non si modifica, non torna indietro e non riparte', () => {
+  const survey = fs.readFileSync('components/research/Survey.tsx', 'utf8');
+  assert.match(survey, /aria-label=\{`Modifica domanda \$\{index \+ 1\}`\} disabled=\{sending\}/);
+  assert.match(survey, /className="research-secondary" disabled=\{sending\} onClick=\{\(\) => \{ setStep\(last\); navigate\('questions'\); \}\}>Indietro/);
+  assert.match(survey, /<textarea maxLength=\{300\} rows=\{3\} value=\{detail\} disabled=\{sending\}/);
+  assert.match(survey, /checked=\{consentAccepted\} disabled=\{sending\}/);
+  assert.match(survey, /disabled=\{sending \|\| contactSending\} onClick=\{reset\}>Ricomincia la compilazione/);
+});

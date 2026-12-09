@@ -1,6 +1,8 @@
 import {supportedContactLegalBasis} from './legal-basis';
 import {sectorValues,problemValues,toolValues,commercialProperties} from './crm-mapping';
 import {describeAttribution} from './attribution';
+/** Prefisso di polpo_source per una richiesta arrivata su un contatto esistente, con recapito non verificato. */
+export const UNVERIFIED_PREFIX='DA VERIFICARE: nuova richiesta su contatto esistente, dettagli in archivio · ';
 import type { ServerConfig } from './server-config';
 import { DeliveryError, type Job } from './store';
 
@@ -45,9 +47,15 @@ export class HubSpotClient{
   let id=existing?.id;
   const previous=existing?.properties.polpo_received_at||'';const previousTime=Number(previous)||Date.parse(previous);
   if(existing&&(previousTime>Number(received)||(previousTime===Number(received)&&(existing.properties.polpo_request_id||'')>job.id)))return {contactId:existing.id,companyId:null};
-  if(!existing?.properties.hs_legal_basis){if(!supportedContactLegalBasis(this.config.hubspotLegalBasis))throw new DeliveryError('HUBSPOT_LEGAL_BASIS_UNCONFIGURED',false);props.hs_legal_basis=this.config.hubspotLegalBasis;}
-  if(id){await this.call(`${base}/contacts/${encodeURIComponent(id)}`,'PATCH',{properties:props});}
-  else{
+  if(existing){
+   // Il modulo non verifica che chi invia controlli l'email o il telefono indicati: su un contatto
+   // già presente si aggiornano solo il riferimento all'ultima richiesta e la provenienza, segnata
+   // da verificare. Risposte, nome, attività, presa visione e base giuridica restano nell'archivio
+   // finché il team non conferma il recapito; i dati già in HubSpot non vengono sovrascritti.
+   await this.call(`${base}/contacts/${encodeURIComponent(existing.id)}`,'PATCH',{properties:{polpo_request_id:job.id,polpo_received_at:received,polpo_source:`${UNVERIFIED_PREFIX}${props.polpo_source}`}});
+  }else{
+   if(!supportedContactLegalBasis(this.config.hubspotLegalBasis))throw new DeliveryError('HUBSPOT_LEGAL_BASIS_UNCONFIGURED',false);
+   props.hs_legal_basis=this.config.hubspotLegalBasis;
    // The unique contact key protects phone-only identities as well. A stale
    // search must never upsert over an existing operator-managed legal basis.
    const created=await this.call<CRMRecord>(`${base}/contacts`,'POST',{properties:props});
