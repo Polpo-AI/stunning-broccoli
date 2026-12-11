@@ -1,0 +1,21 @@
+.stage { position:relative; width:100%; height:100%; overflow:hidden; pointer-events:none; background:#101110; perspective-origin:50% 50%; }
+.camera { position:absolute; left:50%; top:50%; width:0; height:0; transform-origin:0 0; transform-style:preserve-3d; }
+.gate,.print,.rack { position:absolute; left:0; top:0; box-sizing:border-box; transform-style:preserve-3d; transform-origin:center; }
+.gate,.rack { width:300px; height:300px; margin:-150px; }
+.gate { border:15px solid var(--stock); border-right-color:color-mix(in srgb,var(--stock),#111 15%); border-bottom-color:color-mix(in srgb,var(--stock),#111 22%); }
+.gate::before { content:''; position:absolute; inset:-15px; border:15px solid color-mix(in srgb,var(--stock),#101110 47%); transform:translateZ(-8px); }
+.print { width:320px; height:188px; margin:-94px -160px; padding:10px 11px 8px; background:linear-gradient(115deg,#ffffff22,transparent 58%,#07090b10),var(--stock); color:var(--ink); font-family:Arial,Helvetica,sans-serif; text-align:left; box-shadow:1px 2px 0 color-mix(in srgb,var(--stock),#161714 48%); }
+.print::after { content:''; position:absolute; inset:0; background:var(--stock); border-bottom:3px solid color-mix(in srgb,var(--stock),#262722 30%); transform:translateZ(-3px) rotateY(180deg); backface-visibility:hidden; }
+.mark { display:block; height:114px; position:relative; overflow:hidden; margin-bottom:5px; }
+.mark::before,.mark::after { content:''; position:absolute; }
+.caption { display:block; border-top:1px solid currentColor; padding-top:3px; font-size:42px; letter-spacing:-2.3px; font-weight:700; line-height:1; white-space:nowrap; }
+.caption::after { content:'▪'; float:right; margin:9px 5px 0 0; font-size:16px; }
+.print[data-stock='0'] .mark::before { content:'?'; font:700 164px/.72 Georgia,serif; left:18%; top:-15px; }
+.print[data-stock='0'] .mark::after { right:6%; top:13px; width:55px; height:7px; border-block:2px solid currentColor; }
+.print:is([data-stock='1'],[data-stock='7']) .mark::before { inset:12% 9%; background:currentColor; clip-path:polygon(0 39%,60% 39%,60% 0,100% 50%,60% 100%,60% 62%,0 62%); }
+.print[data-stock='7'] .mark::before { transform:scaleX(-1); }
+.print[data-stock='2'] .mark { background: repeating-linear-gradient(90deg,transparent 0 28px,var(--stock) 28px 42px),repeating-linear-gradient(0deg,transparent 0 22px,var(--stock) 22px 33px),var(--ink); }
+.print:is([data-stock='3'],[data-stock='6']) .mark { background:repeating-radial-gradient(circle at 50% 116%,transparent 0 14px,currentColor 15px 19px,transparent 20px 21px); }
+.print[data-stock='4'] .mark { background:repeating-linear-gradient(126deg,transparent 0 32px,currentColor 33px 52px,transparent 53px 61px); }
+.print[data-stock='5'] .mark::before { width:112px; height:53px; left:25%; top:15px; transform:rotate(-43deg); border:solid currentColor; border-width:0 0 18px 18px; }
+.rack { background:repeating-linear-gradient(0deg,#272a29 0 42px,#6c706c 43px 47px,#272a29 48px 57px); border-block-end:9px solid #fc6338; box-shadow:0 4px 0 #202321; }

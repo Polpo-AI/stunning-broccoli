@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowDownRight, Minus, Plus } from 'lucide-react';
+import CSSWorld from './CSSWorld';
 
 const ScrollWorld = dynamic(() => import('./ScrollWorld'), { ssr: false });
 
@@ -40,8 +41,9 @@ export default function ScrollJourney() {
   const [unavailable, setUnavailable] = useState(false);
   const [inView, setInView] = useState(true);
   const [requestedStatic, setRequestedStatic] = useState(false);
-  const mayRender = allowed && !reduced && !requestedStatic && !unavailable;
-  const cinematic = mayRender && ready;
+  const motionAllowed = allowed && !reduced && !requestedStatic;
+  const mayRender = motionAllowed && !unavailable;
+  const cinematic = motionAllowed && (ready || unavailable);
 
   const onReady = useCallback(() => setReady(true), []);
   const onUnavailable = useCallback(() => { setReady(false); setUnavailable(true); }, []);
@@ -154,6 +156,7 @@ export default function ScrollJourney() {
       <div className="pj-stage" ref={stage}>
         <div className="pj-world-frame" aria-hidden="true">
           {mayRender && <ScrollWorld className="pj-world" progressRef={progressRef} active={inView} onReady={onReady} onUnavailable={onUnavailable} />}
+          {motionAllowed && unavailable && <CSSWorld className="pj-world" progressRef={progressRef} active={inView} />}
         </div>
         <div className="pj-paper-study" aria-hidden="true">
           <i /><i /><i /><i /><i /><i />
@@ -173,7 +176,7 @@ export default function ScrollJourney() {
         <div className="pj-controls">
           <Link className="pj-skip" href="#soluzioni"><ArrowDownRight aria-hidden="true" />Salta l’esperienza</Link>
           <div className="pj-timeline" aria-hidden="true"><span ref={counter}>01</span><i /><span>04</span><span className="pj-timeline-name" ref={label}>Scorri per entrare ↓</span></div>
-          {allowed && !reduced && !unavailable && (cinematic || requestedStatic) && (
+          {allowed && !reduced && (cinematic || requestedStatic) && (
             <button type="button" className="pj-motion" onClick={changeMotion}>
               {cinematic ? <Minus aria-hidden="true" /> : <Plus aria-hidden="true" />}{cinematic ? 'Riduci movimento' : 'Attiva movimento'}
             </button>

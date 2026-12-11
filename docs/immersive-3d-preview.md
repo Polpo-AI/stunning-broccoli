@@ -35,12 +35,18 @@ accessibili servizi, cinque settori, metodo e contatti.
 - Il rapporto dei pixel è limitato a 1,5 su desktop e 1,25 su schermi compatti
   o dispositivi con puntatore touch. Geometrie, materiali, texture e buffer
   vengono rilasciati allo smontaggio.
+- `CSSWorld.tsx` e il relativo CSS module offrono una scena prospettica
+  alternativa per i browser che disabilitano WebGL, senza caricare texture
+  o modelli. Il ciclo si ferma fuori schermo e a scheda nascosta.
 - I file e il poster della mascotte della prima proposta sono rimossi.
 
 ## Accessibilità e comportamento
 
-Senza JavaScript, con WebGL non disponibile o con preferenza di movimento
-ridotto, i quattro capitoli si leggono nel normale flusso della pagina.
+Senza JavaScript o con preferenza di movimento ridotto, i quattro capitoli
+si leggono nel normale flusso della pagina. Se WebGL non è disponibile,
+`CSSWorld` anima una versione leggera del percorso con prospettiva e
+trasformazioni CSS, usando lo stesso progresso dei titoli. Anche questa
+versione si può convertire in lettura statica con «Riduci movimento».
 L’alternativa non lascia un contenitore alto e vuoto al posto della scena.
 Sono presenti i comandi «Riduci movimento» e «Salta l’esperienza».
 I servizi usano disclosure HTML native e i settori sono collegamenti reali.

@@ -293,12 +293,59 @@ async function cinematic(browser, mobile) {
   } finally { await context.close(); }
 }
 
+async function cssCinematic(browser, mobile) {
+  const label = mobile ? 'css-mobile' : 'css-desktop';
+  const { context, page } = await view(browser, label, { mobile, noWebGL: true });
+  try {
+    const world = page.locator('[data-world-engine=css][data-world-state=ready]');
+    const camera = world.locator('[data-css-camera]');
+    const print = world.locator('[data-css-piece=print]').first();
+    await world.waitFor();
+    await consent(page, false);
+    await overflow(page);
+    const frames = [];
+    for (const progress of [0, .4, .6, 1, 0]) {
+      const chapter = await jump(page, progress);
+      if (progress === 0) {
+        await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('#esperienza')).getPropertyValue('--pj-progress')) === 0);
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      }
+      const matrix = await camera.evaluate(el => [...new DOMMatrixReadOnly(getComputedStyle(el).transform).toFloat64Array()]);
+      const piece = await print.evaluate(el => [...new DOMMatrixReadOnly(getComputedStyle(el).transform).toFloat64Array()]);
+      assert.equal(matrix.length, 16);
+      assert.ok(matrix.every(Number.isFinite) && piece.every(Number.isFinite));
+      const rect = await world.boundingBox();
+      const viewport = page.viewportSize();
+      assert.ok(Math.abs(rect.width - viewport.width) <= 1 && Math.abs(rect.height - viewport.height) <= 1);
+      if (frames.length) assert.notDeepEqual(matrix, frames.at(-1).matrix);
+      frames.push({ progress, chapter, matrix, piece });
+      if (frames.length <= 4) await snapshot(page, label + '-' + Math.round(progress * 100));
+    }
+    assert.deepEqual(frames[0].matrix, frames.at(-1).matrix, 'Lo scroll inverso deve ripristinare la camera CSS iniziale');
+    assert.notDeepEqual(frames[0].piece, frames[3].piece, 'La composizione iniziale deve riordinarsi');
+    assert.deepEqual(frames[0].piece, frames.at(-1).piece, 'I fogli devono ritornare nella posizione iniziale');
+    assert.equal(new Set(frames.map(frame => frame.chapter)).size, 4);
+    assert.equal(await drawCount(page), 0);
+    if (mobile) {
+      await page.getByRole('button', { name: 'Riduci movimento' }).tap();
+      await page.locator('#esperienza[data-mode=reading]').waitFor();
+      await reading(page);
+      await camera.waitFor({ state: 'detached' });
+      await page.getByRole('button', { name: 'Attiva movimento' }).tap();
+      await world.waitFor();
+      await page.getByRole('link', { name: 'Salta l’esperienza' }).tap();
+      await page.waitForFunction(() => location.hash === '#soluzioni' && document.activeElement?.id === 'soluzioni');
+    }
+    assert.equal(await drawCount(page), 0);
+    report.views[label] = frames;
+  } finally { await context.close(); }
+}
+
 async function fallback(browser, label, options) {
   const { context, page } = await view(browser, label, { mobile: true, ...options });
   try {
     if (!options.noJS) await consent(page, false);
-    if (options.noWebGL) await page.waitForFunction(() => window.polpoQAMetrics.contextAttempts > 0);
-    if (options.noWebGL || options.reduced) {
+    if (options.reduced) {
       await page.waitForFunction(() => document.querySelector('#esperienza')?.dataset.mode === 'reading');
     }
     await reading(page);
@@ -321,7 +368,8 @@ async function fallback(browser, label, options) {
     const cases = [
       ['mobile', () => cinematic(browser, true)],
       ['motion-reduce', () => fallback(browser, 'motion-reduce', { reduced: true })],
-      ['no-webgl', () => fallback(browser, 'no-webgl', { noWebGL: true })],
+      ['css-desktop', () => cssCinematic(browser, false)],
+      ['css-mobile', () => cssCinematic(browser, true)],
       ['no-js', () => fallback(browser, 'no-js', { noJS: true })],
       ['desktop', () => cinematic(browser, false)],
     ];
