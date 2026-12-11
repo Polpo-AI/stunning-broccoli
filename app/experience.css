@@ -79,9 +79,11 @@
 .polpo-experience [data-mode='cinematic'] .pj-chapter-4 { color: var(--pj-ink); }
 .polpo-experience [data-mode='cinematic'] .pj-chapter-4 :is(.pj-caption,.pj-chapter-copy) { color: #383832; }
 .polpo-experience [data-mode='cinematic'] .pj-controls { position: absolute; inset: auto 0 16px; }
+.polpo-experience [data-mode='cinematic'] .pj-controls::before { content: ''; position: absolute; inset: -28px 0 -16px; z-index: -1; pointer-events: none; background: linear-gradient(180deg,transparent,#101110e6 62%); }
 .polpo-experience [data-mode='cinematic'] .pj-timeline { display: inline-flex; margin-left: auto; }
 .polpo-experience [data-mode='cinematic'] .pj-motion { margin-left: 12px; }
 .polpo-experience [data-mode='cinematic'][data-surface='paper'] .pj-controls { color: var(--pj-ink); }
+.polpo-experience [data-mode='cinematic'][data-surface='paper'] .pj-controls::before { background: linear-gradient(180deg,transparent,#f1eee7f2 62%); }
 
 /* Paper, ink and a single spot colour continue into the service index. */
 .polpo-experience .pj-services { padding-top: clamp(50px, 6vw, 100px); padding-bottom: clamp(48px, 5.5vw, 96px); }
