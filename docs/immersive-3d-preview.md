@@ -1,36 +1,56 @@
-# Polpo AI — proposta immersiva 3D
+# Polpo AI — proposta di scorrimento immersivo
 
 Branch: `codex/polpo-immersive-3d`.
-Base: `35c6d5d0da95526d0a3184908eaa8b1b9a2f228e` (`main`).
+Base del progetto: `35c6d5d0da95526d0a3184908eaa8b1b9a2f228e` (`main`).
+La prima proposta con mascotte (`ba2f0720`) è stata respinta dal proprietario.
+Questa revisione sostituisce quel concept con un percorso guidato dallo scroll.
 
 ## Direzione visiva
 
-Home editoriale in nero, carta chiara, lilla e verde acido. Il polpo è una
-scultura WebGL: otto braccia articolate, ventose modellate, riflessi di studio
-e un leggero movimento che segue il puntatore. Il poster iniziale è un render
-della stessa scultura. Navigazione, footer e pagine pubbliche di approfondimento
-proseguono questa direzione visiva.
+Nero, avorio e corallo, grande tipografia e una composizione a schermo intero.
+Lo scorrimento attraversa quattro momenti: richieste separate, passaggio fra
+strumenti, azioni collegate e tempo restituito al lavoro delle persone.
+Trentasei lastre tipografiche e tredici cornici formano un ambiente continuo:
+la camera lo attraversa, gli oggetti si dispongono nello spazio e il fondale
+passa dal nero all’avorio. Ogni posa deriva dallo stesso progresso di scroll;
+scorrere indietro ricostruisce la sequenza.
 
-I testi descrivono assistenti AI, automazioni operative e integrazioni su misura.
-Le cinque simulazioni di settore riusano i contenuti già presenti nel sito e
-restano esplicitamente illustrative. I passaggi avanzano su richiesta.
+Il sito descrive assistenti AI, automazioni e integrazioni su misura. Il percorso
+è una rappresentazione illustrativa, non un’interfaccia operativa né una
+promessa che ogni integrazione sia già disponibile. Dopo l’esperienza sono
+accessibili servizi, cinque settori, metodo e contatti.
 
-## Architettura e accessibilità
+## Implementazione
 
-- `app/page.tsx` e `Experience.tsx` mantengono contenuto e metadati renderizzati
-  sul server. `HeroScene` e `SectorExplorer` sono le isole interattive.
-- Three.js viene caricato dinamicamente. La geometria e l'illuminazione sono
-  generate localmente; il modello non dipende da servizi o texture esterni.
-- La scena interrompe l'animazione quando è fuori schermo, la scheda è nascosta,
-  l'utente preme pausa o il dispositivo richiede movimento ridotto.
-- Il rapporto dei pixel è limitato a 1,5 su desktop e 1,25 nella configurazione
-  compatta. Un errore WebGL ripristina il poster; i collegamenti restano utilizzabili.
-- Il selettore dei settori supporta frecce, Home/End e controlli touch. Senza
-  JavaScript, ogni scenario espone richiesta, elaborazione, azione e risultato.
-- Il contatto continua verso `/contatti`. Le ancore storiche `#soluzioni`,
-  `#settori`, `#metodo` e `#contatti` sono conservate.
-- La logica di consenso, raccolta dati e percorsi riservati è quella esistente.
-  I due pulsanti del banner cookie mantengono lo stesso peso visivo.
+- `Experience.tsx` mantiene sul server sezioni editoriali e collegamenti.
+- `ScrollJourney.tsx` usa lo scorrimento nativo e un contenitore sticky. Un
+  unico progresso aggiorna camera e testo. Non intercetta la rotella e non
+  sostituisce lo scroll del browser.
+- `ScrollWorld.tsx` carica dinamicamente il renderer Three.js. Interrompe il
+  ciclo quando il mondo non è visibile o la scheda è nascosta; a scroll fermo
+  non ridisegna la scena.
+- `scroll-math.ts` definisce le pose della camera. `scroll-world.ts` costruisce
+  le geometrie e le loro trasformazioni; `scroll-world-print.ts` genera le
+  texture tipografiche nel browser, senza servizi o immagini esterne.
+- Il rapporto dei pixel è limitato a 1,5 su desktop e 1,25 su schermi compatti
+  o dispositivi con puntatore touch. Geometrie, materiali, texture e buffer
+  vengono rilasciati allo smontaggio.
+- I file e il poster della mascotte della prima proposta sono rimossi.
+
+## Accessibilità e comportamento
+
+Senza JavaScript, con WebGL non disponibile o con preferenza di movimento
+ridotto, i quattro capitoli si leggono nel normale flusso della pagina.
+L’alternativa non lascia un contenitore alto e vuoto al posto della scena.
+Sono presenti i comandi «Riduci movimento» e «Salta l’esperienza».
+I servizi usano disclosure HTML native e i settori sono collegamenti reali.
+
+Le ancore `#soluzioni`, `#settori`, `#metodo`, `#contatti` e `#main-content`
+restano disponibili. I salti interni usano Next Link per conservare la cronologia del router anche
+dopo una visita ai contatti e il comando Indietro. Il modulo `/contatti`, gli
+endpoint, la logica di consenso
+e la protezione dei percorsi riservati non sono modificati. I due pulsanti del
+banner cookie hanno lo stesso trattamento visivo.
 
 ## Verifica riproducibile
 
@@ -45,11 +65,16 @@ npm run test:experience
 NEXT_TELEMETRY_DISABLED=1 npm run build
 ```
 
-I test aggiuntivi esercitano geometrie, indici, articolazioni, deformazioni e
-rilascio delle risorse nelle configurazioni desktop e mobile. La verifica del
-rendering deve comprendere pausa/ripresa, movimento ridotto, assenza e perdita
-del contesto WebGL, navigazione da tastiera, larghezze mobili e contenuto senza JS.
+I test dell’esperienza esercitano progresso, estremi e input non finiti,
+validità delle pose e reversibilità su differenti proporzioni dello schermo.
+Lo script `scripts/qa-scroll-experience.cjs` richiede un’installazione Playwright
+esterna e una build già avviata su localhost. Le variabili `POLPO_QA_URL`,
+`POLPO_PLAYWRIGHT_MODULE`, `POLPO_QA_CHROMIUM` e `POLPO_QA_OUTPUT` selezionano
+server, modulo, eseguibile e cartella dei risultati. Le richieste esterne
+vengono bloccate durante questa prova isolata.
 
-Le prove automatiche e i renderer software non equivalgono a una misura delle
-prestazioni su uno smartphone fisico. La proposta è destinata all'anteprima
-del branch; il rilascio del sito principale richiede la decisione del proprietario.
+La verifica visiva comprende posizioni intermedie, scorrimento continuo e
+inverso, desktop e telefono, alternative statiche, tastiera, consenso e pagine
+pubbliche. Il renderer software non misura le prestazioni di uno smartphone
+fisico. Il risultato resta una proposta sul branch dedicato; non costituisce
+un rilascio del sito principale.

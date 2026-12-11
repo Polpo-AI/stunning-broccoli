@@ -1,20 +1,20 @@
 /* The new public experience shares navigation and consent with the existing site.
    Route-scoped selectors keep research and consultation controls independent. */
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) {
-  background: #07090d;
-  color: #f4f2e9;
+  background: #101110;
+  color: #f1eee7;
 }
 
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) ::selection {
-  color: #07090d;
-  background: #d4ff63;
+  color: #101110;
+  background: #ff6339;
 }
 
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .a-header {
   height: 88px;
   padding-inline: clamp(24px, 5.4vw, 88px);
-  color: #f4f2e9;
-  border-bottom: 1px solid rgb(244 242 233 / 12%);
+  color: #f1eee7;
+  border-bottom: 1px solid rgb(241 238 231 / 12%);
 }
 
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .a-header .a-logo {
@@ -26,7 +26,7 @@ body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"])
 
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .a-logo span,
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .a-brand-mark {
-  color: #d4ff63;
+  color: #ff6339;
 }
 
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .a-brand-mark {
@@ -49,17 +49,17 @@ body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"])
 }
 
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .a-header nav a:hover {
-  color: #d4ff63;
+  color: #ff6339;
 }
 
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .a-header-contact {
   min-height: 43px;
   padding: 10px 19px;
   gap: 27px;
-  border-color: rgb(244 242 233 / 38%);
+  border-color: rgb(241 238 231 / 38%);
   font-size: 11px;
   font-weight: 500;
-  color: #f4f2e9;
+  color: #f1eee7;
   transition: background .2s, color .2s, border-color .2s;
 }
 
@@ -69,14 +69,14 @@ body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"])
 }
 
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .a-header-contact:hover {
-  color: #07090d;
-  background: #d4ff63;
-  border-color: #d4ff63;
+  color: #101110;
+  background: #ff6339;
+  border-color: #ff6339;
 }
 
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .a-skip {
-  background: #d4ff63;
-  color: #07090d;
+  background: #ff6339;
+  color: #101110;
 }
 
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .a-footer {
@@ -84,9 +84,9 @@ body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"])
   display: grid;
   grid-template-columns: 1.1fr 1.3fr;
   gap: 23px 10%;
-  background: #07090d;
-  border-color: rgb(244 242 233 / 16%);
-  color: #f4f2e9;
+  background: #101110;
+  border-color: rgb(241 238 231 / 16%);
+  color: #f1eee7;
 }
 
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .a-footer .a-logo {
@@ -102,7 +102,7 @@ body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"])
   grid-column: 1;
   max-width: 290px;
   font-size: 12px;
-  color: #a7aaa5;
+  color: #aaa79f;
   line-height: 1.7;
 }
 
@@ -118,7 +118,7 @@ body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"])
 
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .a-footer nav a,
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .a-footer .cookie-preferences {
-  color: #b7bab6;
+  color: #bcb9b1;
   font-size: 11px;
   line-height: 1.5;
   min-height: 44px;
@@ -127,7 +127,7 @@ body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"])
 
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .a-footer nav a:hover,
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .a-footer .cookie-preferences:hover {
-  color: #d4ff63;
+  color: #ff6339;
 }
 
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .a-footer > a:not(.a-logo) {
@@ -142,15 +142,15 @@ body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"])
 
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .a-footer small {
   justify-self: end;
-  color: #9b9f98;
+  color: #aaa79f;
   font-size: 10px;
 }
 
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .cookie-banner {
-  background: rgb(15 18 21 / 97%);
-  border-color: rgb(244 242 233 / 23%);
+  background: rgb(21 22 20 / 97%);
+  border-color: rgb(241 238 231 / 23%);
   border-radius: 12px;
-  color: #c9ccc4;
+  color: #d0ccc4;
 }
 
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .cookie-banner p {
@@ -158,23 +158,23 @@ body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"])
 }
 
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .cookie-banner a {
-  color: #d4ff63;
+  color: #ff6339;
 }
 
 /* Equal treatment for both choices, including hover and focus. */
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .cookie-banner-choice {
-  color: #f4f2e9;
-  border-color: #b5c29b;
+  color: #f1eee7;
+  border-color: #bcb9b1;
 }
 
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .cookie-banner-choice:hover {
-  background: #d4ff63;
-  border-color: #d4ff63;
-  color: #07090d;
+  background: #ff6339;
+  border-color: #ff6339;
+  color: #101110;
 }
 
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) :is(.a-header, .a-footer, .cookie-banner) :focus-visible {
-  outline: 2px solid #d4ff63;
+  outline: 2px solid #ff6339;
   outline-offset: 5px;
 }
 
@@ -199,13 +199,13 @@ body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"])
     display: flex;
     align-items: center;
     gap: 12px;
-    color: #f4f2e9;
+    color: #f1eee7;
     font-size: 12px;
   }
 
   body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .a-menu nav {
-    background: #11151a;
-    border-color: rgb(244 242 233 / 23%);
+    background: #1c1d1b;
+    border-color: rgb(241 238 231 / 23%);
     border-radius: 12px;
   }
 
@@ -230,4 +230,68 @@ body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"])
     margin-left: 0;
     padding-top: 10px;
   }
+}
+
+/* Motion-led direction: quiet editorial chrome around a full-viewport world. */
+body:has(.polpo-experience) {
+  overflow-x: clip;
+}
+
+html:has(.polpo-experience) {
+  scroll-behavior: auto;
+}
+
+body:has(.polpo-experience) .a-home {
+  overflow: visible;
+}
+
+body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .a-logo > span {
+  color: #ff6339 !important;
+}
+
+body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .a-header {
+  padding-inline: clamp(24px, 4vw, 72px);
+  border-bottom: 0;
+}
+
+body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .a-header-contact {
+  border: 0;
+  border-bottom: 1px solid currentColor;
+  border-radius: 0;
+  padding: 8px 0;
+  font-size: 12px;
+  gap: 20px;
+}
+
+body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .a-header-contact:hover {
+  background: transparent;
+  color: #ff805d;
+  border-color: currentColor;
+}
+
+body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .a-menu nav,
+body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .cookie-banner {
+  border-radius: 2px;
+}
+
+body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .a-footer > a > svg {
+  color: #ff6339;
+}
+
+body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .cookie-banner-choice {
+  border-radius: 2px;
+  font-weight: 500;
+}
+
+body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) :is(.cookie-banner-close, .cookie-banner-current) {
+  color: #bcb9b1;
+}
+
+html:has(.polpo-experience) ::-webkit-scrollbar-track {
+  background: #101110;
+}
+
+html:has(.polpo-experience) ::-webkit-scrollbar-thumb {
+  background: #aaa79f;
+  border-radius: 0;
 }
