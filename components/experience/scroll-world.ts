@@ -97,7 +97,7 @@ export function createScrollWorld(canvas: HTMLCanvasElement) {
       else uv.setX(i,face===5?.995:.98);
     }
     const frame=record(portalGeometry()), box=record(new THREE.BoxGeometry(1,1,1));
-    const chalk=finish('#f0efea'), alloy=finish('#85898a',.42), charcoal=finish('#292b2d'), vermilion=finish('#fc6338');
+    const chalk=finish('#f0efea'), alloy=finish('#85898a',.42), charcoal=finish('#292b2d'), cyan=finish('#15f0ed');
     const batch=(geometry:THREE.BufferGeometry,material:THREE.Material,count:number)=>{
       const mesh=new THREE.InstancedMesh(geometry,material,count);
       mesh.frustumCulled=false;mesh.castShadow=true;mesh.receiveShadow=true;
@@ -105,7 +105,7 @@ export function createScrollWorld(canvas: HTMLCanvasElement) {
     };
     const plateCount=36, gateCount=13;
     const plateBatches=stocks.map((material,i)=>batch(slab,material,Math.ceil((plateCount-i)/stocks.length)));
-    const gateMats=[chalk,charcoal,alloy,vermilion];
+    const gateMats=[chalk,charcoal,alloy,cyan];
     const gateMatsByIndex=[0,2,1,0,3,1,0,2,1,0,3,1,2];
     const gates=gateMats.map((mat,i)=>batch(frame,mat,gateMatsByIndex.filter(n=>n===i).length));
     const rack=new THREE.Group();scene.add(rack);
@@ -114,7 +114,7 @@ export function createScrollWorld(canvas: HTMLCanvasElement) {
       const piece=new THREE.Mesh(box,mat);piece.position.set(...position);piece.scale.set(...size);piece.castShadow=true;piece.receiveShadow=true;rack.add(piece);
     };
     rail(charcoal,[0,0,0],[6.40,.26,3.27]);
-    rail(vermilion,[0,.15,1.57],[6.40,.08,.105]);
+    rail(cyan,[0,.15,1.57],[6.40,.08,.105]);
     for(const z of [-1.4,-.54,.56,1.37]) rail(alloy,[0,.17,z],[6.29,.10,.08]);
     const shade=new THREE.ShadowMaterial({opacity:.16});materials.push(shade);
     const ground=new THREE.Mesh(record(new THREE.PlaneGeometry(200,200)),shade);ground.rotation.x=-Math.PI/2;ground.position.y=-1.38;ground.receiveShadow=true;scene.add(ground);

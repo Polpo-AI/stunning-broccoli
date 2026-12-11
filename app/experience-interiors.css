@@ -17,24 +17,24 @@
   font-family: inherit;
   font-style: normal;
   font-weight: inherit;
-  color: #ff6339;
+  color: #15f0ed;
 }
 
 .inner-page .a-eyebrow,
 .inner-page .inner-kicker,
 .inner-page .inner-editorial-link,
 .inner-page .inner-related > a {
-  color: #ff6339;
+  color: #15f0ed;
 }
 
 .inner-page .a-button {
-  background: #ff6339;
+  background: #15f0ed;
   color: #101110;
   box-shadow: none;
 }
 
 .inner-page .a-button:hover {
-  background: #ff805d;
+  background: #9efffa;
 }
 
 .inner-page .inner-hero {
@@ -112,7 +112,7 @@
 }
 
 .inner-page .inner-faq summary svg {
-  color: #ff6339;
+  color: #15f0ed;
 }
 
 .inner-page .inner-faq details > p {
@@ -120,7 +120,7 @@
 }
 
 .inner-page .inner-finale {
-  background: #ff6339;
+  background: #15f0ed;
   color: #101110;
   padding: 95px 6vw 110px;
 }
@@ -172,7 +172,7 @@
 }
 
 .inner-page :focus-visible {
-  outline: 2px solid #ff6339;
+  outline: 2px solid #15f0ed;
   outline-offset: 5px;
 }
 

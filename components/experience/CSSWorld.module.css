@@ -18,6 +18,6 @@
 .print:is([data-stock='3'],[data-stock='6']) .mark { background:repeating-radial-gradient(circle at 50% 116%,transparent 0 14px,currentColor 15px 19px,transparent 20px 21px); }
 .print[data-stock='4'] .mark { background:repeating-linear-gradient(126deg,transparent 0 32px,currentColor 33px 52px,transparent 53px 61px); }
 .print[data-stock='5'] .mark::before { width:112px; height:53px; left:25%; top:15px; transform:rotate(-43deg); border:solid currentColor; border-width:0 0 18px 18px; }
-.rack { background:repeating-linear-gradient(0deg,#272a29 0 42px,#6c706c 43px 47px,#272a29 48px 57px); border-block-end:9px solid #fc6338; box-shadow:0 4px 0 #202321; }
+.rack { background:repeating-linear-gradient(0deg,#272a29 0 42px,#6c706c 43px 47px,#272a29 48px 57px); border-block-end:9px solid #15f0ed; box-shadow:0 4px 0 #202321; }
 /* In the wide CSS composition the printed objects remain suspended. */
 @media (min-width:701px) { .rack { display:none; } }

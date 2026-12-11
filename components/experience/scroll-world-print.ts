@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 const prints = [
-  ['Richiesta', '#f2f1e9', '#171914'], ['In arrivo', '#ff623d', '#171914'],
+  ['Richiesta', '#f2f1e9', '#171914'], ['In arrivo', '#15f0ed', '#171914'],
   ['Agenda', '#dcdedc', '#1b1b19'], ['In coda', '#24272a', '#f6f5ee'],
   ['Risposta', '#f8f6f0', '#1e201e'], ['Conferma', '#dedbd3', '#272927'],
   ['Ricevuto', '#242623', '#f1efdf'], ['In uscita', '#e9e9e1', '#1d1f1a'],
@@ -36,7 +36,7 @@ export function printStocks(renderer: THREE.WebGLRenderer) {
       g.beginPath();g.moveTo(560,46);g.lineTo(874,208);g.lineTo(560,370);g.closePath();g.fill();g.restore();
     } else if (index === 2) {
       for (let row=0; row<3; row++) for(let col=0;col<7;col++) {
-        g.fillStyle=(row===1 && col===4)?'#e85734':ink;
+        g.fillStyle=(row===1 && col===4)?'#0891b2':ink;
         g.fillRect(56+col*137,53+row*99,96,59);
       }
       g.fillStyle=ink;
@@ -59,7 +59,7 @@ export function printStocks(renderer: THREE.WebGLRenderer) {
     g.fillText(stamp, 942-g.measureText(stamp).width, 546);
     g.fillRect(951, 511, 24, 35);
     // These swatches are sampled only on the sawn edge and the reverse face.
-    g.fillStyle = index === 1 ? '#c5482d' : '#858277';g.fillRect(1000,0,9,600);
+    g.fillStyle = index === 1 ? '#0891b2' : '#858277';g.fillRect(1000,0,9,600);
     g.fillStyle = paper;g.fillRect(1010,0,14,600);
     // Subtle deterministic ink variation breaks up large flat fields in close-up.
     const pixels=g.getImageData(0,0,w,h);

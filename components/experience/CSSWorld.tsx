@@ -8,12 +8,12 @@ type Props = { progressRef: MutableRefObject<number>; active?: boolean; classNam
 type Pose = { at: Triple; angle: Triple; width: number; height: number };
 type Piece = { kind: 'print' | 'gate' | 'rack'; index: number; stock: number };
 const papers = [
-  ['Richiesta', '#f1f0e9', '#1d1e1b'], ['In arrivo', '#ff6542', '#1d1f1b'],
+  ['Richiesta', '#f1f0e9', '#1d1e1b'], ['In arrivo', '#15f0ed', '#1d1f1b'],
   ['Agenda', '#d8d9d4', '#1b1d1e'], ['In coda', '#292b29', '#f1eee8'],
   ['Risposta', '#f5f2ea', '#222522'], ['Conferma', '#dedbd2', '#272927'],
   ['Ricevuto', '#242623', '#f1efdf'], ['In uscita', '#ebe9df', '#1d1f1a'],
 ];
-const inks = ['#e9e9df', '#82878a', '#fc663e', '#e4e3db', '#383b39', '#a8a9a2'];
+const inks = ['#e9e9df', '#82878a', '#15f0ed', '#e4e3db', '#383b39', '#a8a9a2'];
 const pieces: Piece[] = [
   ...[0, 2, 4, 6, 9, 12].map((index, stock) => ({ kind: 'gate' as const, index, stock })),
   ...[0, 1, 2, 4, 8, 15, 20, 27, 34].map((index, stock) => ({ kind: 'print' as const, index, stock: [0,1,2,4,3,7,5,6,2][stock] })),
