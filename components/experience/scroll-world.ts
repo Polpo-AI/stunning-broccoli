@@ -65,7 +65,7 @@ function portalGeometry() {
 export function createScrollWorld(canvas: HTMLCanvasElement) {
   const renderer = new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'low-power'});
   const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(42,1,.065,105);
-  const ink=new THREE.Color('#101110'), paper=new THREE.Color('#f1eee7'), backdrop=ink.clone();
+  const ink=new THREE.Color('#030b1a'), paper=new THREE.Color('#181334'), backdrop=ink.clone();
   scene.background=backdrop;
   const fog=new THREE.Fog(ink,9,38);
   scene.fog=fog;
@@ -97,7 +97,7 @@ export function createScrollWorld(canvas: HTMLCanvasElement) {
       else uv.setX(i,face===5?.995:.98);
     }
     const frame=record(portalGeometry()), box=record(new THREE.BoxGeometry(1,1,1));
-    const chalk=finish('#f0efea'), alloy=finish('#85898a',.42), charcoal=finish('#292b2d'), cyan=finish('#15f0ed');
+    const lavender=finish('#b68ff8'), rose=finish('#f5a0dc',.42), navy=finish('#132f67'), cyan=finish('#17ece7');
     const batch=(geometry:THREE.BufferGeometry,material:THREE.Material,count:number)=>{
       const mesh=new THREE.InstancedMesh(geometry,material,count);
       mesh.frustumCulled=false;mesh.castShadow=true;mesh.receiveShadow=true;
@@ -105,7 +105,7 @@ export function createScrollWorld(canvas: HTMLCanvasElement) {
     };
     const plateCount=36, gateCount=13;
     const plateBatches=stocks.map((material,i)=>batch(slab,material,Math.ceil((plateCount-i)/stocks.length)));
-    const gateMats=[chalk,charcoal,alloy,cyan];
+    const gateMats=[lavender,navy,rose,cyan];
     const gateMatsByIndex=[0,2,1,0,3,1,0,2,1,0,3,1,2];
     const gates=gateMats.map((mat,i)=>batch(frame,mat,gateMatsByIndex.filter(n=>n===i).length));
     const rack=new THREE.Group();scene.add(rack);
@@ -113,14 +113,14 @@ export function createScrollWorld(canvas: HTMLCanvasElement) {
     const rail=(mat:THREE.Material,position:Triple,size:Triple)=>{
       const piece=new THREE.Mesh(box,mat);piece.position.set(...position);piece.scale.set(...size);piece.castShadow=true;piece.receiveShadow=true;rack.add(piece);
     };
-    rail(charcoal,[0,0,0],[6.40,.26,3.27]);
+    rail(navy,[0,0,0],[6.40,.26,3.27]);
     rail(cyan,[0,.15,1.57],[6.40,.08,.105]);
-    for(const z of [-1.4,-.54,.56,1.37]) rail(alloy,[0,.17,z],[6.29,.10,.08]);
+    for(const z of [-1.4,-.54,.56,1.37]) rail(rose,[0,.17,z],[6.29,.10,.08]);
     const shade=new THREE.ShadowMaterial({opacity:.16});materials.push(shade);
     const ground=new THREE.Mesh(record(new THREE.PlaneGeometry(200,200)),shade);ground.rotation.x=-Math.PI/2;ground.position.y=-1.38;ground.receiveShadow=true;scene.add(ground);
-    const ambient=new THREE.HemisphereLight('#ffffff','#77818a',2.2);scene.add(ambient);
+    const ambient=new THREE.HemisphereLight('#f6f7ff','#132f67',2.2);scene.add(ambient);
     const key=new THREE.DirectionalLight('#ffffff',2.0);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.camera.left=-9;key.shadow.camera.right=9;key.shadow.camera.top=9;key.shadow.camera.bottom=-9;key.shadow.camera.near=.1;key.shadow.camera.far=45;key.shadow.bias=-.00032;key.shadow.normalBias=.018;key.shadow.radius=3.0;scene.add(key,key.target);
-    const bounce=new THREE.DirectionalLight('#e9edf4',.63);bounce.position.set(-5,3,-7);scene.add(bounce);
+    const bounce=new THREE.DirectionalLight('#d6e0f4',.63);bounce.position.set(-5,3,-7);scene.add(bounce);
     const fill=new THREE.PointLight('#ffffff',32,22,2);scene.add(fill);
     const offset=new THREE.Vector3(-3.5,8,7.5);
     const jig=new THREE.Object3D();

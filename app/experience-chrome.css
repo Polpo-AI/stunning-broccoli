@@ -1,20 +1,20 @@
 /* The new public experience shares navigation and consent with the existing site.
    Route-scoped selectors keep research and consultation controls independent. */
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) {
-  background: #101110;
-  color: #f1eee7;
+  background: #030b1a;
+  color: #f6f7ff;
 }
 
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) ::selection {
-  color: #101110;
+  color: #030b1a;
   background: #15f0ed;
 }
 
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .a-header {
   height: 88px;
   padding-inline: clamp(24px, 5.4vw, 88px);
-  color: #f1eee7;
-  border-bottom: 1px solid rgb(241 238 231 / 12%);
+  color: #f6f7ff;
+  border-bottom: 1px solid rgb(246 247 255 / 12%);
 }
 
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .a-header .a-logo {
@@ -30,6 +30,7 @@ body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"])
 }
 
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .a-brand-mark {
+  color: #b68ff8;
   width: 30px;
   height: 30px;
   margin-right: 3px;
@@ -56,10 +57,10 @@ body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"])
   min-height: 43px;
   padding: 10px 19px;
   gap: 27px;
-  border-color: rgb(241 238 231 / 38%);
+  border-color: rgb(246 247 255 / 38%);
   font-size: 11px;
   font-weight: 500;
-  color: #f1eee7;
+  color: #f6f7ff;
   transition: background .2s, color .2s, border-color .2s;
 }
 
@@ -69,14 +70,14 @@ body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"])
 }
 
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .a-header-contact:hover {
-  color: #101110;
+  color: #030b1a;
   background: #15f0ed;
   border-color: #15f0ed;
 }
 
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .a-skip {
   background: #15f0ed;
-  color: #101110;
+  color: #030b1a;
 }
 
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .a-footer {
@@ -84,9 +85,9 @@ body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"])
   display: grid;
   grid-template-columns: 1.1fr 1.3fr;
   gap: 23px 10%;
-  background: #101110;
-  border-color: rgb(241 238 231 / 16%);
-  color: #f1eee7;
+  background: #030b1a;
+  border-color: rgb(246 247 255 / 16%);
+  color: #f6f7ff;
 }
 
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .a-footer .a-logo {
@@ -102,7 +103,7 @@ body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"])
   grid-column: 1;
   max-width: 290px;
   font-size: 12px;
-  color: #aaa79f;
+  color: #bbc8df;
   line-height: 1.7;
 }
 
@@ -118,7 +119,7 @@ body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"])
 
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .a-footer nav a,
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .a-footer .cookie-preferences {
-  color: #bcb9b1;
+  color: #b9cedf;
   font-size: 11px;
   line-height: 1.5;
   min-height: 44px;
@@ -142,15 +143,15 @@ body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"])
 
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .a-footer small {
   justify-self: end;
-  color: #aaa79f;
+  color: #bbc8df;
   font-size: 10px;
 }
 
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .cookie-banner {
-  background: rgb(21 22 20 / 97%);
-  border-color: rgb(241 238 231 / 23%);
+  background: rgb(3 11 26 / 97%);
+  border-color: rgb(246 247 255 / 23%);
   border-radius: 12px;
-  color: #d0ccc4;
+  color: #d6e0f4;
 }
 
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .cookie-banner p {
@@ -163,14 +164,14 @@ body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"])
 
 /* Equal treatment for both choices, including hover and focus. */
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .cookie-banner-choice {
-  color: #f1eee7;
-  border-color: #bcb9b1;
+  color: #f6f7ff;
+  border-color: #b9cedf;
 }
 
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .cookie-banner-choice:hover {
   background: #15f0ed;
   border-color: #15f0ed;
-  color: #101110;
+  color: #030b1a;
 }
 
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) :is(.a-header, .a-footer, .cookie-banner) :focus-visible {
@@ -199,13 +200,13 @@ body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"])
     display: flex;
     align-items: center;
     gap: 12px;
-    color: #f1eee7;
+    color: #f6f7ff;
     font-size: 12px;
   }
 
   body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) .a-menu nav {
-    background: #1c1d1b;
-    border-color: rgb(241 238 231 / 23%);
+    background: #181334;
+    border-color: rgb(246 247 255 / 23%);
     border-radius: 12px;
   }
 
@@ -284,14 +285,14 @@ body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"])
 }
 
 body:has(.polpo-experience, .inner-page, .consultation-page[data-quiet="false"]) :is(.cookie-banner-close, .cookie-banner-current) {
-  color: #bcb9b1;
+  color: #b9cedf;
 }
 
 html:has(.polpo-experience) ::-webkit-scrollbar-track {
-  background: #101110;
+  background: #030b1a;
 }
 
 html:has(.polpo-experience) ::-webkit-scrollbar-thumb {
-  background: #aaa79f;
+  background: #bbc8df;
   border-radius: 0;
 }

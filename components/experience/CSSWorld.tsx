@@ -8,12 +8,12 @@ type Props = { progressRef: MutableRefObject<number>; active?: boolean; classNam
 type Pose = { at: Triple; angle: Triple; width: number; height: number };
 type Piece = { kind: 'print' | 'gate' | 'rack'; index: number; stock: number };
 const papers = [
-  ['Richiesta', '#f1f0e9', '#1d1e1b'], ['In arrivo', '#15f0ed', '#1d1f1b'],
-  ['Agenda', '#d8d9d4', '#1b1d1e'], ['In coda', '#292b29', '#f1eee8'],
-  ['Risposta', '#f5f2ea', '#222522'], ['Conferma', '#dedbd2', '#272927'],
-  ['Ricevuto', '#242623', '#f1efdf'], ['In uscita', '#ebe9df', '#1d1f1a'],
+  ['Richiesta', '#c08dfd', '#030b1a'], ['In arrivo', '#17ece7', '#011c28'],
+  ['Agenda', '#d6e0f4', '#030b1a'], ['In coda', '#132f67', '#f6f7ff'],
+  ['Risposta', '#b68ff8', '#030b1a'], ['Conferma', '#f5a0dc', '#030b1a'],
+  ['Ricevuto', '#181334', '#f6f7ff'], ['In uscita', '#f6f7ff', '#030b1a'],
 ];
-const inks = ['#e9e9df', '#82878a', '#15f0ed', '#e4e3db', '#383b39', '#a8a9a2'];
+const inks = ['#b68ff8', '#132f67', '#17ece7', '#b68ff8', '#b68ff8', '#f5a0dc'];
 const pieces: Piece[] = [
   ...[0, 2, 4, 6, 9, 12].map((index, stock) => ({ kind: 'gate' as const, index, stock })),
   ...[0, 1, 2, 4, 8, 15, 20, 27, 34].map((index, stock) => ({ kind: 'print' as const, index, stock: [0,1,2,4,3,7,5,6,2][stock] })),
@@ -92,7 +92,7 @@ export default function CSSWorld({progressRef,active=true,className}:Props) {
       const view=sampleWorldCamera(p,width/height);
       const focal=height/(2*Math.tan(view.fov*Math.PI/360));
       stage.style.perspective=`${focal}px`;
-      const colors=([16,17,16] as Triple).map((value,i)=>Math.round(mix(value,[241,238,231][i],view.paper)));
+      const colors=([3,11,26] as Triple).map((value,i)=>Math.round(mix(value,[24,19,52][i],view.paper)));
       stage.style.backgroundColor=`rgb(${colors.join(',')})`;
       camera.style.transform=viewMatrix(view,focal);
       meshes.current.forEach((element,i)=>{

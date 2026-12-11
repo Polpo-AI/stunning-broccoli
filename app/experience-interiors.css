@@ -3,8 +3,8 @@
 .a-inner:has(.inner-page),
 .a-inner .inner-page,
 .inner-page .world-explorer {
-  background: #101110;
-  color: #f1eee7;
+  background: #030b1a;
+  color: #f6f7ff;
 }
 
 .inner-page :is(h1, h2, h3) {
@@ -17,7 +17,7 @@
   font-family: inherit;
   font-style: normal;
   font-weight: inherit;
-  color: #15f0ed;
+  color: #c08dfd;
 }
 
 .inner-page .a-eyebrow,
@@ -28,8 +28,8 @@
 }
 
 .inner-page .a-button {
-  background: #15f0ed;
-  color: #101110;
+  background: #17ece7;
+  color: #011c28;
   box-shadow: none;
 }
 
@@ -52,19 +52,19 @@
 }
 
 .inner-page .inner-hero-veil {
-  background: linear-gradient(90deg, #101110 4%, #101110e8 28%, #10111035 77%), linear-gradient(0deg, #101110, transparent 38%, transparent 76%, #10111099);
+  background: linear-gradient(90deg, #030b1a 4%, #030b1ae8 28%, #030b1a35 77%), linear-gradient(0deg, #030b1a, transparent 38%, transparent 76%, #030b1a99);
 }
 
 .inner-page .inner-hero-copy > p:not(.a-eyebrow) {
-  color: #bcb9b1;
+  color: #bbc8df;
 }
 
 .inner-page .inner-hero-caption {
-  color: #c5c2ba;
+  color: #bccbe0;
 }
 
 .inner-page .inner-chapters {
-  background: #f1eee7;
+  background: #181334;
   padding: 90px 7vw 100px;
 }
 
@@ -84,7 +84,7 @@
 .inner-page .inner-chapters li:nth-child(n) {
   padding: 22px 0 0;
   margin-left: 0;
-  border-top: 1px solid #2b2b2733;
+  border-top: 1px solid #6dbef641;
   gap: 24px;
 }
 
@@ -93,22 +93,22 @@
   font-family: var(--font-inter), sans-serif;
   font-size: 15px;
   font-style: normal;
-  color: #57564f;
+  color: #bccbe0;
 }
 
 .inner-page .inner-chapters h2 {
-  color: #101110;
+  color: #f6f7ff;
   font-size: clamp(25px, 2.8vw, 42px);
   letter-spacing: -.045em;
 }
 
 .inner-page .inner-chapters :is(.a-eyebrow, .inner-kicker),
 .inner-page .inner-chapters li > div > p:last-child {
-  color: #57564f;
+  color: #bccbe0;
 }
 
 .inner-page .inner-faq :is(summary, h2) {
-  color: #f1eee7;
+  color: #f6f7ff;
 }
 
 .inner-page .inner-faq summary svg {
@@ -116,50 +116,50 @@
 }
 
 .inner-page .inner-faq details > p {
-  color: #bcb9b1;
+  color: #bbc8df;
 }
 
 .inner-page .inner-finale {
-  background: #15f0ed;
-  color: #101110;
+  background: radial-gradient(ellipse at 50% 120%,#132f67 0%,transparent 65%),#030b1a;
+  color: #f6f7ff;
   padding: 95px 6vw 110px;
 }
 
-.inner-page .inner-finale :is(h2, h2 em, .a-eyebrow),
+.inner-page .inner-finale :is(h2, .a-eyebrow),
 .inner-page .inner-finale > p:not(.a-eyebrow),
 .inner-page .inner-finale small {
-  color: #101110;
+  color: #f6f7ff;
 }
 
 .inner-page .inner-finale-orbit {
-  border-color: #10111025;
+  border-color: #c08dfd40;
 }
 
 .inner-page .inner-finale .a-button {
-  background: #101110;
-  color: #f1eee7;
+  background: #17ece7;
+  color: #011c28;
 }
 
 .inner-page .inner-finale .a-button:hover {
-  background: #292926;
+  background: #9efffa;
 }
 
 .inner-page .inner-solutions {
-  background: #f1eee7;
+  background: #030b1a;
 }
 
-.inner-page .inner-solutions :is(h2, h2 em, .a-eyebrow) {
-  color: #101110;
+.inner-page .inner-solutions :is(h2, .a-eyebrow) {
+  color: #f6f7ff;
 }
 
 .inner-page .inner-solutions p:not(.a-eyebrow),
 .inner-page .inner-solutions .inner-editorial-link {
-  color: #57564f;
+  color: #bccbe0;
 }
 
 .inner-page .inner-solution-art {
   opacity: .15;
-  mix-blend-mode: multiply;
+  mix-blend-mode: normal;
 }
 
 .inner-page .inner-solutions > section::before,
@@ -168,7 +168,7 @@
 }
 
 .inner-page .world-stage::before {
-  background: linear-gradient(90deg, #10111066, transparent 32%, #10111022 50%, #101110c9 75%, #101110f2), linear-gradient(#101110, transparent 18%, transparent 70%, #101110);
+  background: linear-gradient(90deg, #030b1a66, transparent 32%, #030b1a22 50%, #030b1ac9 75%, #030b1af2), linear-gradient(#030b1a, transparent 18%, transparent 70%, #030b1a);
 }
 
 .inner-page :focus-visible {
@@ -177,7 +177,7 @@
 }
 
 .inner-page :is(.inner-chapters, .inner-solutions, .inner-finale) :focus-visible {
-  outline-color: #101110;
+  outline-color: #17ece7;
 }
 
 @media (max-width: 760px) {
@@ -191,7 +191,7 @@
   }
 
   .inner-page .inner-hero-veil {
-    background: linear-gradient(#101110 0%, #101110 43%, #10111044 65%, #10111022 85%, #101110 99%);
+    background: linear-gradient(#030b1a 0%, #030b1a 43%, #030b1a44 65%, #030b1a22 85%, #030b1a 99%);
   }
 
   .inner-page .inner-chapters {
@@ -214,9 +214,13 @@
 
 .inner-page .inner-hero-art,
 .inner-page .inner-solution-art {
-  filter: grayscale(1);
+  filter: none;
 }
 
 .inner-page .a-button {
   border-radius: 2px;
+}
+
+.inner-page :is(.inner-finale,.inner-solutions) h2 em {
+  color: #c08dfd;
 }
