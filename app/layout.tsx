@@ -3,6 +3,8 @@ import './immersive.css';
 import './world-explorer.css';
 import './inner.css';
 import './consultation.css';
+import './experience-chrome.css';
+import './experience-interiors.css';
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import SiteMetrics from '@/components/landing/SiteMetrics';

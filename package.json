@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
+    "test:experience": "node --test scripts/test-experience.cjs",
     "test:research": "node --test scripts/test-research.cjs",
     "qa:research:active": "node scripts/qa-research-active.cjs",
     "test:consultation": "node --test scripts/test-consultation.cjs",
@@ -74,10 +75,14 @@
     "tailwind-merge": "^2.5.2",
     "tailwindcss": "3.3.3",
     "tailwindcss-animate": "^1.0.7",
+    "three": "0.187.0",
     "typescript": "5.2.2",
     "vaul": "^0.9.9"
   },
   "overrides": {
     "postcss": "$postcss"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0"
   }
 }

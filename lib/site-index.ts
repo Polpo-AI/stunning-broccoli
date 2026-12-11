@@ -7,7 +7,7 @@ export const siteUrl = 'https://polpo-ai.com';
    della pagina. */
 const DETAIL_PAGES_UPDATED = '2026-11-19';
 export const hubPages = [
-  { path: '', title: 'Polpo AI', description: 'Assistenti AI, automazioni operative e integrazioni per le imprese.', updated: '2026-11-05' },
+  { path: '', title: 'Polpo AI', description: 'Assistenti AI, automazioni operative e integrazioni per le imprese.', updated: '2026-12-11' },
   { path: '/soluzioni', title: 'Soluzioni', description: 'Assistenti WhatsApp e automazione dei processi: i due percorsi Polpo AI.', updated: '2026-11-19' },
   { path: '/settori', title: 'Settori', description: 'Sport e circoli, beauty, ristorazione, studi professionali e hospitality.', updated: '2026-11-19' },
   { path: '/metodo', title: 'Metodo', description: 'Ascolto, verifica, progetto e prova: come nasce un’automazione.', updated: '2026-11-19' },
