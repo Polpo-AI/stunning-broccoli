@@ -478,6 +478,8 @@ test('club single-choice questions move on by themselves; "Altro", multi-choice 
   const survey = fs.readFileSync('components/research/Survey.tsx', 'utf8');
   assert.match(survey, /f\.other && \(isPlayer \|\| !!current\[f\.id\]\?\.includes\(f\.other\)\)/);
   assert.match(survey, /manual\(updatedQuestion, updated\)/);
+  // Back or Modifica on an answered question: Continua confirms the same answer.
+  assert.match(survey, /\(manual\(\) \|\| validQuestion\(question, answers\)\) && <button className="research-primary" type="submit">/);
   const path = q.questions('circoli', { sports: ['padel', 'tennis'], issues: ['cancellations'] });
   const role = path.find(item => item.number === '01').fields[0];
   assert.equal(role.multi, undefined);

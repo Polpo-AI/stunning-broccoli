@@ -75,7 +75,13 @@ const fixtures = {
         // Clubs: single choices advance by themselves unless "Altro" is selected; players keep Continua on any field with "Altro".
         const manual = !!question.texts?.length || question.fields.some(field=>field.multi || field.optional || (field.other && (audience === 'giocatori' || (answers[field.id] ?? []).includes(field.other))));
         if (manual) await page.locator('.research-actions button[type=submit]').click();
-        else assert.equal(await page.locator('.research-actions button[type=submit]').count(),0);
+        if (audience === 'circoli' && question.number === '01') {
+          // Back from question 2: the answer is kept and Continua confirms it without changing it.
+          await page.getByRole('heading',{name:questions(audience,answers)[1].title,exact:true}).waitFor();
+          await page.getByRole('button',{name:'Indietro'}).click();
+          await page.getByRole('heading',{name:question.title,exact:true}).waitFor();
+          await page.getByRole('button',{name:/Continua/}).click();
+        }
       }
       const submit=page.getByRole('button',{name:/Invia le risposte/});
       await submit.waitFor();assert.equal(await submit.isDisabled(),true);
