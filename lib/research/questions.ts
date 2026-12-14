@@ -5,11 +5,12 @@ export type Texts = Record<string, string>;
 export type Option = { value: string; label: string };
 export type Field = { id: string; label: string; options: Option[]; multi?: boolean; max?: number; exclusive?: string[]; scale?: boolean; optional?: boolean; other?: string };
 export type OpenText = { id: string; label: string; placeholder: string; max: number };
-export type Question = { number: string; title: string; hint: string; fields: Field[]; detail?: boolean; texts?: OpenText[] };
+/** `recall` lists, above the title, the answers given to the previous question that this one refers to. */
+export type Question = { number: string; title: string; hint: string; fields: Field[]; detail?: boolean; texts?: OpenText[]; recall?: string[] };
 const options = (items: string[]): Option[] => items.map(item => { const [value, label] = item.split('|'); return { value, label }; });
 const field = (id: string, label: string, items: string[], extra: Partial<Field> = {}): Field => ({ id, label, options: options(items), ...extra });
-/** Players open straight on the first question; clubs keep the intro with the start button. */
-export const startScreen = (audience: Audience): 'intro' | 'questions' => audience === 'giocatori' ? 'questions' : 'intro';
+/** Both surveys open straight on the first question, with the introduction above it. */
+export const startScreen = (_audience: Audience): 'intro' | 'questions' => 'questions';
 /** Players are not told how many questions there are. */
 export const showsQuestionCount = (audience: Audience) => audience !== 'giocatori';
 /** Players see a bare progress bar (no number) on the first 11 questions only; clubs see count and percentage. */
@@ -92,6 +93,7 @@ export function questions(audience: Audience, answers: Answers): Question[] {
     ];
   }
   const courts = ['tennis','padel','pickleball'].filter(sport => answers.sports?.includes(sport));
+  const issues = field('issues', '', ['unanswered|Richieste rimaste senza risposta', 'overlaps|Sovrapposizioni o errori di orario', 'repeated_contacts|Molti contatti per confermare o spostare', 'cancellations|Cancellazioni', 'empty_courts|Campi rimasti vuoti', 'incomplete_info|Informazioni incomplete o errate', 'none|Nessuna di queste'], { multi: true, exclusive: ['none'] });
   return [
     { number: '01', title: 'Quale ruolo ricopri nel circolo?', hint: '', fields: [field('role', '', ['owner|Proprietario/a o gestore/trice', 'reception|Segreteria / reception', 'director|Direttore sportivo / maestro', 'other|Altro'], { other: 'other' })] },
     { number: '02', title: 'Quali sport si praticano nel circolo?', hint: '', fields: [field('sports', '', ['padel|Padel', 'tennis|Tennis', 'pickleball|Pickleball', 'football|Calcio / calcetto', 'other|Altri sport'], { multi: true, other: 'other' })] },
@@ -102,8 +104,8 @@ export function questions(audience: Audience, answers: Answers): Question[] {
     ...(answers.bookingTool?.[0] === 'platform' ? [{ number: '05a', title: 'Quale piattaforma?', hint: '', fields: [field('toolPlatform', '', ['playtomic|Playtomic', 'sportclubby|Sportclubby', 'wansport|Wansport', 'matchi|MATCHi', 'prenotauncampo|PrenotaUnCampo.eu', 'other|Altra piattaforma'], { other: 'other' })] }] : []),
     { number: '06', title: 'Per quali altre attività usate questo strumento?', hint: '', fields: [field('activities', '', ['lessons|Lezioni e maestri', 'payments|Pagamenti', 'communications|Comunicazioni ai clienti', 'tournaments|Gestione dei tornei', 'other|Altro (specificare)', 'none|Nessun’altra attività'], { multi: true, other: 'other', exclusive: ['none'] })] },
     { number: '07', title: 'Quale canale ha portato più nuovi clienti negli ultimi 12 mesi?', hint: '', fields: [field('acquisition', '', ['referral|Passaparola / amici', 'web|Ricerca web / mappe', 'social|Social network', 'ads|Pubblicità', 'platforms|Piattaforme di prenotazione', 'events|Eventi / iniziative del circolo', 'unknown|Non so'])] },
-    { number: '08', title: 'Quali di questi problemi si sono verificati negli ultimi 3 mesi?', hint: '', fields: [field('issues', '', ['unanswered|Richieste rimaste senza risposta', 'overlaps|Sovrapposizioni o errori di orario', 'repeated_contacts|Molti contatti per confermare o spostare', 'cancellations|Cancellazioni', 'empty_courts|Campi rimasti vuoti', 'incomplete_info|Informazioni incomplete o errate', 'none|Nessuna di queste'], { multi: true, exclusive: ['none'] })] },
-    ...(answers.issues?.some(issue => issue !== 'none') ? [{ number: '09', title: 'Pensando alle situazioni indicate nella domanda precedente, quali conseguenze si sono verificate per il circolo?', hint: '', fields: [field('consequences', '', ['staff_time|Il personale ha dovuto dedicare più tempo a gestire le prenotazioni', 'unused|Campo o lezione rimasti inutilizzati', 'lost_booking|Prenotazione non conclusa', 'complaint|Reclamo o insoddisfazione del cliente', 'none|Nessuna conseguenza rilevante'], { multi: true, exclusive: ['none'] })] }] : []),
+    { number: '08', title: 'Quali di questi problemi si sono verificati negli ultimi 3 mesi?', hint: '', fields: [issues] },
+    ...(answers.issues?.some(issue => issue !== 'none') ? [{ number: '09', title: 'Quali conseguenze si sono verificate per il circolo?', hint: '', recall: issues.options.filter(option => option.value !== 'none' && answers.issues?.includes(option.value)).map(option => option.label), fields: [field('consequences', '', ['staff_time|Il personale ha dovuto dedicare più tempo a gestire le prenotazioni', 'unused|Campo o lezione rimasti inutilizzati', 'lost_booking|Prenotazione non conclusa', 'complaint|Reclamo o insoddisfazione del cliente', 'none|Nessuna conseguenza rilevante'], { multi: true, exclusive: ['none'] })] }] : []),
   ];
 }
 const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;

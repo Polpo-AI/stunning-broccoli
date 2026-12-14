@@ -28,7 +28,7 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
   const startScreen: Screen = firstScreen(audience);
   const [screen, setScreen] = useState<Screen>(startScreen);
   // Do not steal focus or scroll on page load when the page opens on a question.
-  const skipFocus = useRef(audience === 'giocatori');
+  const skipFocus = useRef(startScreen === 'questions');
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Answers>({});
   const [texts, setTexts] = useState<Texts>({});
@@ -68,7 +68,8 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
   const version = surveyVersion(audience);
   const adultPlayer = playerAgeBand === '18_plus';
   // Optional, multi-choice and free-text questions need an explicit Continue.
-  const manual = (item = question) => !!item && (!isPlayer || !!item.texts?.length || item.fields.some(f => f.multi || f.optional || f.other));
+  // Clubs: a single choice moves on by itself, unless "Altro" opens the text to fill in.
+  const manual = (item = question, current = answers) => !!item && (!!item.texts?.length || item.fields.some(f => f.multi || f.optional || (f.other && (isPlayer || !!current[f.id]?.includes(f.other)))));
   function setText(id: string, value: string) { setTexts(previous => ({ ...previous, [id]: value })); setSubmissionKey(''); }
   useEffect(() => {
     if (screen === 'intro') return;
@@ -111,7 +112,7 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
     // Multiple-choice and free-text questions require an explicit Continue action.
     // With multiple single-choice fields, only advance after the last is answered.
     const screened = isPlayer && isScreenedOut(updated);
-    if (!screened && (manual(updatedQuestion) || !validQuestion(updatedQuestion, updated))) return;
+    if (!screened && (manual(updatedQuestion, updated) || !validQuestion(updatedQuestion, updated))) return;
     const lastStep = questions(audience, updated).length - 1;
     advanceTimer.current = setTimeout(() => {
       advanceTimer.current = null;
@@ -168,14 +169,6 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
       <div className="research-workspace">
         <aside className="research-aside"><p className="research-eyebrow">{isPlayer ? 'GIOCATORI' : 'CIRCOLI'}</p><p className="research-aside-title">{isPlayer ? <>Prima ascoltare.<br /><em>Poi immaginare.</em></> : <>Come gestite le prenotazioni <em>nel vostro circolo?</em></>}</p><p>Non ci sono risposte giuste. Anche “nessun problema” ci aiuta a capire.</p><button className="research-text-button" disabled={sending || contactSending} onClick={reset}>Ricomincia la compilazione</button></aside>
         <div className="research-panel">
-          {screen === 'intro' && <>
-            <p className="research-eyebrow">Ricerca circoli · Padel e tennis</p>
-            <h1 ref={title} tabIndex={-1}>Il lavoro dietro ogni prenotazione</h1>
-            <p className="research-lead">Polpo AI sta studiando come i circoli di padel e tennis gestiscono prenotazioni e comunicazioni. Le risposte servono per la ricerca; non è una proposta commerciale. Il questionario è volontario e dura circa 3 minuti.</p>
-          <button className="research-primary research-start" onClick={() => navigate('questions')}>{collectionEnabled ? 'Inizia la ricerca' : 'Prova la survey'} <PolpoIcon name="outward" /></button>
-          <p className="research-fine">{collectionEnabled ? 'La partecipazione non richiede un recapito. Le risposte vengono inviate solo dopo il riepilogo e un tuo invio esplicito.' : 'Questa è una prova privata. Usa risposte fittizie: rimangono nella memoria di questa pagina, senza invio o salvataggio. Ricaricando o uscendo dalla pagina le perdi.'}</p>
-          {collectionEnabled && <p className="research-fine"><a href="/ricerca/informativa" target="_blank" rel="noopener noreferrer">Leggi l’informativa prima di iniziare</a>.</p>}
-          </>}
           {screen === 'questions' && <>
             {isPlayer && step === 0 && <div className="research-welcome">
               <p className="research-eyebrow">IL PUNTO DI VISTA DI CHI GIOCA</p>
@@ -183,14 +176,20 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
               <p className="research-incentive">Potresti ricevere sconti nei circoli che frequenti: chiedi al tuo circolo se ci sono promozioni per chi risponde.</p>
               <p className="research-fine">Circa 3–4 minuti. Per partecipare devi avere almeno 14 anni: la fascia d’età è chiesta alla fine. {collectionEnabled ? <>Le risposte vengono inviate solo dopo il riepilogo e un tuo invio esplicito. <a href="/ricerca/informativa" target="_blank" rel="noopener noreferrer">Leggi l’informativa</a>.</> : 'Questa è una prova privata: usa risposte fittizie, non vengono inviate né salvate.'}</p>
             </div>}
+            {!isPlayer && step === 0 && <div className="research-welcome">
+              <p className="research-eyebrow">Ricerca circoli · Padel e tennis</p>
+              <p className="research-lead">Polpo AI sta studiando come i circoli di padel e tennis gestiscono prenotazioni e comunicazioni. Le risposte servono per la ricerca; non è una proposta commerciale. Il questionario è volontario e dura circa 3 minuti.</p>
+              <p className="research-fine">{collectionEnabled ? <>La partecipazione non richiede un recapito. Le risposte vengono inviate solo dopo il riepilogo e un tuo invio esplicito. <a href="/ricerca/informativa" target="_blank" rel="noopener noreferrer">Leggi l’informativa</a>.</> : 'Questa è una prova privata: usa risposte fittizie, non vengono inviate né salvate.'}</p>
+            </div>}
             {progress?.label && <div className="research-progress-label"><span>Domanda {question.number.replace(/^0/, '')} di 9</span><span>{Math.round(step / total * 100)}% del percorso</span></div>}
             {progress && <progress value={progress.value} max={progress.max} aria-label="Avanzamento del questionario" />}
+            {question.recall && question.recall.length > 0 && <div className="research-recall"><p>In riferimento a:</p><ul>{question.recall.map(item => <li key={item}>{item}</li>)}</ul><p>della domanda precedente.</p></div>}
             <h1 ref={title} tabIndex={-1}>{question.title}</h1><p className="research-hint" id="question-hint">{question.hint}</p>
             <form onSubmit={event => { event.preventDefault(); next(); }} aria-describedby="question-hint">
               {question.fields.map(field => <Choices club={!isPlayer} groupTitle={question.title} key={field.id} field={field} values={answers[field.id] ?? []} onChange={values => choose(field, values)} text={texts[otherTextId(field.id)] ?? ''} onText={value => setText(otherTextId(field.id), value)} />)}
               {question.texts?.map(text => <label key={text.id} className="research-detail">{text.label} <span>(facoltativo, massimo {text.max} caratteri)</span><input type="text" maxLength={text.max} value={texts[text.id] ?? ''} onChange={event => setText(text.id, event.target.value)} placeholder={text.placeholder} /></label>)}
               {error && <p role="alert" className="research-error">{error}</p>}
-              <div className="research-actions">{isPlayer && step === 0 ? <span /> : <button type="button" className="research-secondary" onClick={() => { clearAdvance(); setError(''); step === 0 ? navigate('intro') : setStep(step - 1); }}>Indietro</button>}{manual() && <button className="research-primary" type="submit">{step >= last ? 'Rivedi le risposte' : 'Continua'} <PolpoIcon name="outward" /></button>}</div>
+              <div className="research-actions">{step === 0 ? <span /> : <button type="button" className="research-secondary" onClick={() => { clearAdvance(); setError(''); setStep(step - 1); }}>Indietro</button>}{manual() && <button className="research-primary" type="submit">{step >= last ? 'Rivedi le risposte' : 'Continua'} <PolpoIcon name="outward" /></button>}</div>
             </form>
           </>}
           {screen === 'review' && <>

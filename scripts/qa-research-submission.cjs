@@ -48,24 +48,34 @@ const fixtures = {
       await page.goto(`${base}/ricerca/${audience}`,{waitUntil:'networkidle'});
       if (audience === 'circoli') {
         assert.equal(await page.getByRole('combobox').count(),0);
-        assert.equal(await page.getByRole('button',{name:'Inizia la ricerca',exact:true}).isEnabled(),true);
-        await page.getByRole('button',{name:'Inizia la ricerca',exact:true}).click();
+        // No start button: the first question is already on screen, under the introduction.
+        assert.equal(await page.getByRole('button',{name:'Inizia la ricerca'}).count(),0);
+        await page.getByText('Polpo AI sta studiando come i circoli', {exact:false}).waitFor();
       }
       const answers=fixtures[audience];
       for (const question of questions(audience,answers)) {
         await page.getByRole('heading',{name:question.title,exact:true}).waitFor();
         if (audience === 'circoli' && question.number === '03') {
           assert.equal(await page.getByText('Facoltativa:', {exact:false}).count(),0);
+          // One row answered out of two: no Continua button and no automatic advance yet.
           await page.locator('input[name="courts_tennis"][value="zero"]').check();
-          await page.getByRole('button',{name:/Continua/}).click();
-          await page.getByRole('alert').filter({hasText:'Seleziona una fascia per ogni sport indicato.'}).waitFor();
+          await page.waitForTimeout(600);
+          assert.equal(await page.locator('.research-actions button[type=submit]').count(),0);
           await page.getByRole('heading',{name:question.title,exact:true}).waitFor();
+        }
+        if (audience === 'circoli' && question.number === '09') {
+          const recall = page.locator('.research-recall');
+          await recall.getByText('In riferimento a:').waitFor();
+          assert.deepEqual(await recall.locator('li').allTextContents(), ['Campi rimasti vuoti']);
         }
         for (const field of question.fields) {
           for (const value of answers[field.id] ?? []) await page.locator(`input[name="${field.id}"][value="${value}"]`).check();
         }
         if (audience === 'circoli' && question.number === '05') await page.getByRole('textbox', {name:'Specificare', exact:true}).fill('Calendario interno');
-        if (audience === 'circoli' || question.texts?.length || question.fields.some(field=>field.multi || field.other || field.optional)) await page.locator('.research-actions button[type=submit]').click();
+        // Clubs: single choices advance by themselves unless "Altro" is selected; players keep Continua on any field with "Altro".
+        const manual = !!question.texts?.length || question.fields.some(field=>field.multi || field.optional || (field.other && (audience === 'giocatori' || (answers[field.id] ?? []).includes(field.other))));
+        if (manual) await page.locator('.research-actions button[type=submit]').click();
+        else assert.equal(await page.locator('.research-actions button[type=submit]').count(),0);
       }
       const submit=page.getByRole('button',{name:/Invia le risposte/});
       await submit.waitFor();assert.equal(await submit.isDisabled(),true);

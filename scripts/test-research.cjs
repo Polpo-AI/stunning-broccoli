@@ -407,9 +407,9 @@ test('v5 migration is additive and keeps the deployed RPC signatures', () => {
   assert.match(sql, /grant execute on function public\.research_submit_contact\(text,text,text,boolean,boolean,text,text,text,text,text\) to service_role/);
 });
 
-test('players open on the first question without the question count; clubs keep the intro', () => {
+test('both surveys open on the first question; only clubs see the question count', () => {
   assert.equal(q.startScreen('giocatori'), 'questions');
-  assert.equal(q.startScreen('circoli'), 'intro');
+  assert.equal(q.startScreen('circoli'), 'questions');
   assert.equal(q.showsQuestionCount('giocatori'), false);
   assert.equal(q.showsQuestionCount('circoli'), true);
   const survey = fs.readFileSync('components/research/Survey.tsx', 'utf8');
@@ -417,7 +417,9 @@ test('players open on the first question without the question count; clubs keep 
   assert.match(survey, /useState<Screen>\(startScreen\)/);
   assert.match(survey, /navigate\(startScreen\); \}/);
   // No focus or scroll jump on page load when the page opens on a question.
-  assert.match(survey, /skipFocus = useRef\(audience === 'giocatori'\)/);
+  assert.match(survey, /skipFocus = useRef\(startScreen === 'questions'\)/);
+  assert.doesNotMatch(survey, /Inizia la ricerca/);
+  assert.match(survey, /!isPlayer && step === 0 && <div className="research-welcome">/);
   assert.match(survey, /if \(skipFocus\.current\) \{ skipFocus\.current = false; return; \}/);
   // The player welcome keeps the age notice, the privacy link and the flyer's discount wording (no promise), without the question count.
   const welcome = survey.slice(survey.indexOf('research-welcome'), survey.indexOf('research-progress-label'));
@@ -470,4 +472,28 @@ test('durante l’invio delle risposte la survey non si modifica, non torna indi
 
   assert.match(survey, /checked=\{consentAccepted\} disabled=\{sending\}/);
   assert.match(survey, /disabled=\{sending \|\| contactSending\} onClick=\{reset\}>Ricomincia la compilazione/);
+});
+
+test('club single-choice questions move on by themselves; "Altro", multi-choice and courts keep Continua where needed', () => {
+  const survey = fs.readFileSync('components/research/Survey.tsx', 'utf8');
+  assert.match(survey, /f\.other && \(isPlayer \|\| !!current\[f\.id\]\?\.includes\(f\.other\)\)/);
+  assert.match(survey, /manual\(updatedQuestion, updated\)/);
+  const path = q.questions('circoli', { sports: ['padel', 'tennis'], issues: ['cancellations'] });
+  const role = path.find(item => item.number === '01').fields[0];
+  assert.equal(role.multi, undefined);
+  assert.equal(role.other, 'other');
+  // Q03 has one single-choice row per sport: it advances only once every row is answered.
+  const courts = path.find(item => item.number === '03');
+  assert.equal(q.validQuestion(courts, { courts_padel: ['zero'] }), false);
+  assert.equal(q.validQuestion(courts, { courts_padel: ['zero'], courts_tennis: ['one_two'] }), true);
+});
+
+test('club question 9 recalls the problems chosen at question 8', () => {
+  const nine = q.questions('circoli', { sports: ['padel'], issues: ['empty_courts', 'cancellations'] }).find(item => item.number === '09');
+  assert.equal(nine.title, 'Quali conseguenze si sono verificate per il circolo?');
+  assert.deepEqual(nine.recall, ['Cancellazioni', 'Campi rimasti vuoti']);
+  assert.equal(q.questions('circoli', { sports: ['padel'], issues: ['none'] }).some(item => item.number === '09'), false);
+  const survey = fs.readFileSync('components/research/Survey.tsx', 'utf8');
+  assert.match(survey, /In riferimento a:/);
+  assert.match(survey, /della domanda precedente\./);
 });
