@@ -35,7 +35,7 @@ function validPlayerAnswers() {
   return { sport: ['padel'], booker: ['me'], bookingChannel: ['chat'], changes: ['1'], sameChannel: ['yes'], notices: ['both'], difficulties: ['unavailable', 'wrong_slot'], absence: ['told_players'], coordination: ['group_chat'], discovery: ['friends'], features: ['availability', 'reminder'], age: ['25_34'] };
 }
 function validClubAnswers() {
-  return { role: ['manager'], courts: ['3_5'], tools: ['none'], problems: ['none'], mainActivity: ['na'], activeHours: ['na'], incidents: ['na'], satisfaction: ['3'], priority: ['none'], interest: ['no'] };
+  return { role: ['owner'], sports: ['padel'], courts_padel: ['zero'], requestChannel: ['phone'], bookingTool: ['digital'], activities: ['none'], acquisition: ['unknown'], issues: ['none'] };
 }
 const fakeConfig = {
   enabled: true, databaseUrl: 'https://llbqoyucmvuijfobzryj.supabase.co', databaseKey: 'synthetic-service-key-for-tests',
@@ -47,8 +47,8 @@ function request(url, body, options = {}) {
   return new Request(url || 'https://polpo-ai.com/api/research/test', { method: 'POST', headers: { Origin: 'https://polpo-ai.com', 'Content-Type': 'application/json', 'x-forwarded-for': '203.0.113.20', ...options.headers }, body: bytes });
 }
 function idempotencyKey() { return 'b8e6e450-7278-4a3e-95b0-8d2a4047623b'; }
-test('club survey keeps seven questions, player survey has fourteen, and every offered choice validates', () => {
-  assert.equal(q.questions('circoli', {}).length, 7);
+test('club survey shows the applicable questions and every offered choice validates', () => {
+  assert.equal(q.questions('circoli', { sports: ['padel'], issues: ['cancellations'] }).length, 9);
   assert.equal(q.questions('giocatori', {}).length, 12);
   for (const audience of ['giocatori', 'circoli']) {
     for (const question of q.questions(audience, {})) {
@@ -64,7 +64,7 @@ test('club survey keeps seven questions, player survey has fourteen, and every o
 });
 test('player survey versions are separate from the club survey', () => {
   assert.equal(q.surveyVersion('giocatori'), 'padel-players-v5');
-  assert.equal(q.surveyVersion('circoli'), 'padel-surveys-v4');
+  assert.equal(q.surveyVersion('circoli'), 'padel-clubs-v6');
 });
 test('player branches: "No" ends the survey, platform and change channel open only on their answers', () => {
   assert.equal(q.questions('giocatori', { sport: ['no'] }).length, 1);
@@ -137,27 +137,31 @@ test('free texts are accepted only for a selected "Altro" or the zone, trimmed a
   assert.deepEqual(q.compactAnswers({ a: ['x'], b: [] }), { a: ['x'] });
 });
 
-test('max two problems, exclusive no-problem and reversible choices', () => {
-  const field = q.questions('circoli', {})[2].fields[0];
-  let values = q.toggle(field, [], 'messages');
-  values = q.toggle(field, values, 'booking');
-  assert.equal(q.toggle(field, values, 'players').length, 2);
-  assert.deepEqual(q.toggle(field, values, 'none'), ['none']);
-  assert.deepEqual(q.toggle(field, ['none'], 'messages'), ['messages']);
-  assert.deepEqual(q.toggle(field, ['messages'], 'messages'), []);
-  assert.equal(q.validQuestion({ fields: [field] }, { problems: ['none', 'booking'] }), false);
-});
-test('weekly work is attributed to a selected activity; editing clears dependent answers', () => {
-  const question = q.questions('circoli', { problems: ['messages', 'admin'] })[3];
-  assert.deepEqual(question.fields[0].options.map(o => o.value), ['messages', 'admin']);
-  assert.equal(q.validQuestion(question, { mainActivity: ['players'], activeHours: ['1_3'] }), false);
-  const changed = q.updateAnswer({ mainActivity: ['messages'], activeHours: ['8_plus'] }, 'problems', ['admin']);
-  assert.equal(changed.mainActivity, undefined); assert.equal(changed.activeHours, undefined);
-  assert.ok(question.fields.some(f => f.id === 'incidents'));
-  assert.ok(question.fields.find(f => f.id === 'incidents').options.some(o => o.value === 'zero'));
-  assert.ok(q.questions('circoli', {})[6].fields[0].options.some(o => o.value === 'offer'));
-  assert.ok(!q.questions('giocatori', {})[5].fields[0].options.some(o => o.value === 'no_intent'));
-  assert.equal(q.updateAnswer({ incidents: ['4_plus'] }, 'mainActivity', ['admin']).incidents, undefined);
+test('club branches expose only selected court sports, independent platforms and relevant consequences', () => {
+  const full = { ...validClubAnswers(), sports: ['football','tennis','padel'], courts_tennis: ['one_two'], requestChannel: ['platform'], requestPlatform: ['playtomic'], bookingTool: ['platform'], toolPlatform: ['other'], issues: ['cancellations'], consequences: ['staff_time'] };
+  const path = q.questions('circoli', full);
+  assert.deepEqual(path.map(item => item.number), ['01','02','03','04','04a','05','05a','06','07','08','09']);
+  const rows = path.find(item => item.number === '03').fields;
+  assert.deepEqual(rows.map(f => f.label), ['Tennis','Padel']);
+  assert.deepEqual(rows[0].options.map(o => o.label), ['0','1–2','3–4','Più di 4']);
+  const texts = {toolPlatformOther:'Portale interno'};
+  assert.equal(q.validAnswerSet('circoli', full, undefined, texts), true);
+  const partial = { ...full }; delete partial.courts_tennis;
+  assert.equal(q.validAnswerSet('circoli', partial, undefined, texts), false);
+  const football = q.updateAnswer(full, 'sports', ['football']);
+  assert.equal(q.validAnswerSet('circoli', football, undefined, texts), true);
+  assert.equal(q.validAnswerSet('circoli', full), false);
+  assert.equal(q.validAnswerSet('circoli', {...full, courts_pickleball:['zero']}, undefined, texts), false);
+  const updated = q.updateAnswer(full, 'sports', ['football']);
+  assert.equal(updated.courts_padel, undefined);
+  assert.ok(!q.questions('circoli', updated).some(item => item.number === '03'));
+  assert.equal(q.updateAnswer(full, 'requestChannel', ['phone']).requestPlatform, undefined);
+  assert.equal(q.updateAnswer(full, 'bookingTool', ['digital']).toolPlatform, undefined);
+  assert.equal(q.updateAnswer(full, 'issues', ['none']).consequences, undefined);
+  assert.equal(q.validAnswerSet('circoli', {...validClubAnswers(), consequences:['staff_time']}), false);
+  const activities = path.find(item => item.number === '06').fields[0];
+  assert.deepEqual(q.toggle(activities, ['none'], 'lessons'), ['lessons']);
+  assert.deepEqual(q.toggle(activities, ['lessons'], 'none'), ['none']);
 });
 test('production routes remain unavailable even with local override', () => {
   for (const env of [
@@ -169,7 +173,7 @@ test('production routes remain unavailable even with local override', () => {
 
 test('server schema accepts current question branches and rejects unknown, missing, and incompatible data', () => {
   assert.equal(q.validAnswerSet('giocatori', validPlayerAnswers()), true);
-  assert.equal(q.validAnswerSet('circoli', validClubAnswers(), ''), true);
+  assert.equal(q.validAnswerSet('circoli', validClubAnswers()), true);
   assert.equal(q.validAnswerSet('giocatori', { ...validPlayerAnswers(), playtomicUse: ['matching'] }), false);
   assert.equal(q.validAnswerSet('giocatori', { ...validPlayerAnswers(), platform: ['playtomic'] }), false);
   assert.equal(q.validAnswerSet('giocatori', { ...validPlayerAnswers(), bookingChannel: ['playtomic'] }), false);
@@ -340,17 +344,23 @@ test('both current browser payloads persist with the same questionnaire version'
     contact:async()=>{throw Error('unexpected contact');},
   });
   for (const [audience,answers] of [['giocatori',validPlayerAnswers()],['circoli',validClubAnswers()]]) {
-    for (const ageBand of ['14_17','18_plus']) {
-      const body={audience,answers:audience==='giocatori'?{...answers,age:[ageBand==='14_17'?'14_17':'25_34']}:answers,surveyVersion:q.surveyVersion(audience),ageBand,ageConfirmed:true,consentAccepted:true,privacyVersion:'padel-research-privacy-v2',idempotencyKey:idempotencyKey(),website:'',...(audience==='circoli'?{detail:''}:{})};
+    for (const ageBand of audience === 'giocatori' ? ['14_17','18_plus'] : [null]) {
+      const body={audience,answers:audience==='giocatori'?{...answers,age:[ageBand==='14_17'?'14_17':'25_34']}:answers,surveyVersion:q.surveyVersion(audience),...(ageBand ? {ageBand,ageConfirmed:true} : {}),consentAccepted:true,privacyVersion:'padel-research-privacy-v2',idempotencyKey:idempotencyKey(),website:''};
       const response=await service.response(request('',body));
       assert.equal(response.status,202,JSON.stringify(await response.json()));
       assert.equal(saved.at(-1).survey_version,q.surveyVersion(audience));
+      assert.equal(saved.at(-1).age_band, ageBand ?? 'not_collected');
+      if (audience === 'circoli') {
+        assert.equal((await service.response(request('',{...body,ageConfirmed:true,ageBand:'18_plus'}))).status,422);
+        const incomplete = { ...answers }; delete incomplete.courts_padel;
+        assert.equal((await service.response(request('',{...body,answers:incomplete}))).status,422);
+      }
       const outdated=await service.response(request('',{...body,surveyVersion:'padel-surveys-v2'}));
       assert.equal(outdated.status,422);
       assert.equal((await outdated.json()).code,'survey_version_outdated');
     }
   }
-  assert.equal(saved.length,4);
+  assert.equal(saved.length,3);
 });
 
 test('player texts are stored apart from answers and enter the idempotency digest', async () => {
@@ -380,7 +390,10 @@ test('contact accepts email or phone with optional name, adults only, and never 
   for (const change of [{}, { email: '' }, { phone: 'abc' }, { phone: '12' }, { email: 'bad' }, { email: 'a@b.it', name: 'x'.repeat(81) }, { email: 'a@b.it', ageBand: '14_17' }, { email: 'a@b.it', phone: 3331234567 }]) {
     assert.equal((await service.contact(request('', { ...base, ...change }))).status, 422, JSON.stringify(change));
   }
-  assert.equal(saved.length, 2);
+  assert.equal((await service.contact(request('', { ...base, email: 'club@example.test', name: 'Nome Prova', clubName: 'Circolo prova', preferredTime: 'Mattina' }))).status, 202);
+  assert.deepEqual([saved[2].club_name, saved[2].preferred_time], ['Circolo prova','Mattina']);
+  assert.equal((await service.contact(request('', { ...base, email: 'club@example.test', clubName: 'Circolo prova' }))).status, 422);
+  assert.equal(saved.length, 3);
 });
 
 test('v5 migration is additive and keeps the deployed RPC signatures', () => {
@@ -415,8 +428,7 @@ test('players open on the first question without the question count; clubs keep 
   const notice = fs.readFileSync('app/ricerca/informativa/page.tsx', 'utf8');
   assert.match(notice, /chiedi al tuo\. Polpo AI oggi non ha accordi con i circoli, quindi lo sconto non è garantito/);
   assert.doesNotMatch(welcome, /domande|\{total\}|Compilazione volontaria/);
-  // Clubs still choose the age band before starting.
-  assert.match(survey, /disabled=\{!isPlayer && !ageConfirmed\}/);
+  assert.doesNotMatch(survey, /aria-label="Fascia di età"/);
 });
 
 test('players see a bare progress bar only on the first 11 questions', () => {
@@ -430,7 +442,7 @@ test('players see a bare progress bar only on the first 11 questions', () => {
 });
 
 
-test('Aurora dark resta confinata alla survey giocatori', () => {
+test('Le survey circoli e giocatori condividono Aurora', () => {
   const css = fs.readFileSync('app/ricerca/giocatori/aurora.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   const selectors = [];
   css.replace(/([^{};]+)\{/g, (_, sel) => { selectors.push(sel.trim()); return _; });
@@ -439,10 +451,11 @@ test('Aurora dark resta confinata alla survey giocatori', () => {
   const topLevel = sel => { const out = ['']; let depth = 0; for (const ch of sel) { if (ch === '(') depth++; if (ch === ')') depth--; if (ch === ',' && depth === 0) out.push(''); else out[out.length - 1] += ch; } return out; };
   for (const sel of rules) for (const part of topLevel(sel)) assert.match(part.trim(), /^\.research(--aurora|-band)\b/, part);
   assert.match(fs.readFileSync('app/ricerca/giocatori/page.tsx', 'utf8'), /import '\.\/aurora\.css'/);
-  for (const other of ['app/ricerca/circoli/page.tsx', 'app/ricerca/layout.tsx', 'app/layout.tsx']) assert.doesNotMatch(fs.readFileSync(other, 'utf8'), /aurora\.css/, other);
+  for (const other of ['app/ricerca/layout.tsx', 'app/layout.tsx']) assert.doesNotMatch(fs.readFileSync(other, 'utf8'), /aurora\.css/, other);
   const survey = fs.readFileSync('components/research/Survey.tsx', 'utf8');
-  assert.match(survey, /isPlayer \? 'research research--aurora' : 'research'/);
-  assert.match(survey, /\{isPlayer && <div className="research-band" aria-hidden="true" \/>\}/);
+  assert.match(fs.readFileSync('app/ricerca/circoli/page.tsx', 'utf8'), /giocatori\/aurora\.css/);
+  assert.match(survey, /className="research research--aurora"/);
+  assert.match(survey, /className="research-band" aria-hidden="true"/);
   assert.match(css, /prefers-reduced-motion: reduce/);
   for (const img of ['campo-desktop', 'campo-mobile', 'racchette-desktop', 'racchette-mobile']) {
     const file = `public/ricerca/aurora/${img}.webp`;
@@ -452,9 +465,9 @@ test('Aurora dark resta confinata alla survey giocatori', () => {
 
 test('durante l’invio delle risposte la survey non si modifica, non torna indietro e non riparte', () => {
   const survey = fs.readFileSync('components/research/Survey.tsx', 'utf8');
-  assert.match(survey, /aria-label=\{`Modifica domanda \$\{index \+ 1\}`\} disabled=\{sending\}/);
+  assert.match(survey, /Modifica domanda [^\n]+?disabled=\{sending\}/);
   assert.match(survey, /className="research-secondary" disabled=\{sending\} onClick=\{\(\) => \{ setStep\(last\); navigate\('questions'\); \}\}>Indietro/);
-  assert.match(survey, /<textarea maxLength=\{300\} rows=\{3\} value=\{detail\} disabled=\{sending\}/);
+
   assert.match(survey, /checked=\{consentAccepted\} disabled=\{sending\}/);
   assert.match(survey, /disabled=\{sending \|\| contactSending\} onClick=\{reset\}>Ricomincia la compilazione/);
 });
