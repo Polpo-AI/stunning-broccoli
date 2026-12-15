@@ -10,7 +10,7 @@ export default function Withdrawal() {
     try {
       const response = await fetch('/api/research/withdraw', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ purpose, code: code.trim() }), cache: 'no-store' });
       if (!response.ok) throw new Error('Non possiamo confermare la revoca. Controlla il codice o riprova più tardi.');
-      setCode(''); setMessage('Revoca elaborata. Gli eventuali dati associati al codice sono stati cancellati; conserviamo solo la prova minima del consenso e della revoca per un massimo di 24 mesi dall’acquisizione.');
+      setCode(''); setMessage('Revoca elaborata. Gli eventuali dati associati al codice sono stati cancellati dal database e abbiamo chiesto al team di cancellare anche la copia ricevuta per email; conserviamo solo la prova minima del consenso e della revoca per un massimo di 24 mesi dall’acquisizione.');
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Riprova più tardi.'); }
     finally { setSending(false); }
   }

@@ -1,8 +1,10 @@
+import { createHmac } from 'node:crypto';
 import { otherTextId, questions, type Answers, type Audience, type Texts } from './questions';
 
 /** Survey answers sent to the team mailbox after a new response is saved. Never contact details. */
 export type ResearchNotification = {
-  responseId: string;
+  /** Mailbox reference, derived from the withdrawal code's hash: lets a later revocation find this email. */
+  reference: string;
   audience: Audience;
   surveyVersion: string;
   answers: Answers;
@@ -15,6 +17,9 @@ export type ResearchNotifier = (notification: ResearchNotification) => void;
 export type ResearchMailConfig = { enabled: boolean; resendKey: string; from: string; to: string };
 
 export const RESEARCH_NOTIFY_TO = 'info@polpo-ai.com';
+
+/** Same value at submission (from the idempotency hash) and at withdrawal (from the code): no database link needed. */
+export const researchMailReference = (hmacKey: string, idempotencyHash: string) => createHmac('sha256', hmacKey).update(`mail:${idempotencyHash}`).digest('hex').slice(0, 16);
 const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 
 export function readResearchMailConfig(env: Record<string, string | undefined> = process.env): ResearchMailConfig {
@@ -52,7 +57,7 @@ export function researchNotificationText(n: ResearchNotification): string {
   if (n.detail) lines.push('Dettaglio', `   ${oneLine(n.detail)}`, '');
   return [
     `Nuova risposta alla survey ${n.audience === 'giocatori' ? 'giocatori' : 'circoli'} (${n.surveyVersion}).`,
-    `Ricevuta: ${romeTime(n.acquiredAt)} · Riferimento: ${n.responseId.slice(0, 8)}`,
+    `Ricevuta: ${romeTime(n.acquiredAt)} · Riferimento: ${n.reference}`,
     '',
     ...lines,
     'Questa email non contiene recapiti: chi chiede il ricontatto lo fa in un passaggio separato, non collegato alle risposte.',
@@ -60,18 +65,12 @@ export function researchNotificationText(n: ResearchNotification): string {
   ].join('\n');
 }
 
-/** Best-effort delivery: a failure never touches the saved response and never logs its content. */
-export async function sendResearchNotification(config: ResearchMailConfig, n: ResearchNotification, fetcher: typeof fetch = fetch): Promise<boolean> {
-  if (!config.enabled) return false;
+async function deliver(config: ResearchMailConfig, idempotencyKey: string, subject: string, text: string, fetcher: typeof fetch): Promise<boolean> {
   try {
     const response = await fetcher('https://api.resend.com/emails', {
       method: 'POST',
-      headers: { Authorization: `Bearer ${config.resendKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': `polpo-research-${n.responseId}` },
-      body: JSON.stringify({
-        from: config.from, to: [config.to],
-        subject: `Survey ${n.audience} · nuova risposta · ${n.responseId.slice(0, 8)}`,
-        text: researchNotificationText(n),
-      }),
+      headers: { Authorization: `Bearer ${config.resendKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
+      body: JSON.stringify({ from: config.from, to: [config.to], subject, text }),
       signal: AbortSignal.timeout(5000), cache: 'no-store',
     });
     if (!response.ok) console.warn('research_notification_failed', response.status);
@@ -80,4 +79,20 @@ export async function sendResearchNotification(config: ResearchMailConfig, n: Re
     console.warn('research_notification_failed', 'network');
     return false;
   }
+}
+
+/** Revocation: asks the team to delete the matching notification, found by the reference derived from the code. */
+export async function sendResearchWithdrawalNotice(config: ResearchMailConfig, reference: string, fetcher: typeof fetch = fetch): Promise<boolean> {
+  return deliver(config, `polpo-research-withdraw-${reference}-${new Date().toISOString().slice(0, 10)}`, `Survey · revoca · cancella la notifica ${reference}`, [
+    `Un partecipante ha revocato il consenso alle risposte della survey.`,
+    '',
+    `Cancella da questa casella (anche dal cestino) l'email "nuova risposta" con riferimento ${reference}, se presente.`,
+    'Se nessuna email ha questo riferimento, il codice non corrispondeva a una risposta notificata: non serve altro.',
+  ].join('\n'), fetcher);
+}
+
+/** Best-effort delivery: a failure never touches the saved response and never logs its content. */
+export async function sendResearchNotification(config: ResearchMailConfig, n: ResearchNotification, fetcher: typeof fetch = fetch): Promise<boolean> {
+  if (!config.enabled) return false;
+  return deliver(config, `polpo-research-${n.reference}`, `Survey ${n.audience} · nuova risposta · ${n.reference}`, researchNotificationText(n), fetcher);
 }
