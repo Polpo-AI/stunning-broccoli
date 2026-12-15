@@ -64,7 +64,7 @@ function researchRows(n: ResearchNotification): Row[] {
 const audienceName = (n: ResearchNotification) => n.audience === 'giocatori' ? 'giocatori' : 'circoli';
 const FOOTER = [
   'Questa email non contiene recapiti: chi chiede il ricontatto lo fa in un passaggio separato, non collegato alle risposte.',
-  'Risposte e questa notifica vanno cancellate entro 90 giorni dalla ricezione.',
+  'Le risposte si conservano 12 mesi: cancella questa notifica entro 12 mesi dalla ricezione.',
 ];
 
 /** Plain-text body (fallback for clients without HTML). */
