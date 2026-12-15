@@ -68,6 +68,17 @@ const fixtures = {
           await recall.getByText('In riferimento a:').waitFor();
           assert.deepEqual(await recall.locator('li').allTextContents(), ['Campi rimasti vuoti']);
         }
+        if (audience === 'circoli' && question.number === '01') {
+          // Keyboard choice (focus + Space): the question stays on screen and Continua appears.
+          const role = question.fields[0];
+          const other = role.options.find(option => option.value !== answers[role.id][0] && option.value !== role.other).value;
+          await page.locator(`input[name="${role.id}"][value="${other}"]`).focus();
+          await page.keyboard.press('Space');
+          await page.waitForTimeout(600);
+          await page.getByRole('heading',{name:question.title,exact:true}).waitFor();
+          assert.equal(await page.locator(`input[name="${role.id}"][value="${other}"]`).isChecked(),true);
+          assert.equal(await page.getByRole('button',{name:/Continua/}).count(),1);
+        }
         for (const field of question.fields) {
           for (const value of answers[field.id] ?? []) await page.locator(`input[name="${field.id}"][value="${value}"]`).check();
         }

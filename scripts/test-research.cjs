@@ -158,6 +158,10 @@ test('club branches expose only selected court sports, independent platforms and
   assert.equal(q.updateAnswer(full, 'requestChannel', ['phone']).requestPlatform, undefined);
   assert.equal(q.updateAnswer(full, 'bookingTool', ['digital']).toolPlatform, undefined);
   assert.equal(q.updateAnswer(full, 'issues', ['none']).consequences, undefined);
+  // A different set of Q08 issues invalidates the Q09 answer; the same set in another order keeps it.
+  assert.equal(q.updateAnswer(full, 'issues', ['incomplete_info']).consequences, undefined);
+  assert.equal(q.updateAnswer(full, 'issues', ['cancellations', 'incomplete_info']).consequences, undefined);
+  assert.deepEqual(q.updateAnswer({ ...full, issues: ['cancellations', 'overlaps'] }, 'issues', ['overlaps', 'cancellations']).consequences, ['staff_time']);
   assert.equal(q.validAnswerSet('circoli', {...validClubAnswers(), consequences:['staff_time']}), false);
   const activities = path.find(item => item.number === '06').fields[0];
   assert.deepEqual(q.toggle(activities, ['none'], 'lessons'), ['lessons']);
@@ -478,6 +482,9 @@ test('club single-choice questions move on by themselves; "Altro", multi-choice 
   const survey = fs.readFileSync('components/research/Survey.tsx', 'utf8');
   assert.match(survey, /f\.other && \(isPlayer \|\| !!current\[f\.id\]\?\.includes\(f\.other\)\)/);
   assert.match(survey, /manual\(updatedQuestion, updated\)/);
+  // Keyboard users explore radios with the arrows: only a pointer choice advances by itself.
+  assert.match(survey, /onPointerDownCapture=\{\(\) => \{ pointerChoice\.current = true; \}\} onKeyDownCapture=\{\(\) => \{ pointerChoice\.current = false; \}\}/);
+  assert.match(survey, /if \(!byPointer\) return;/);
   // Back or Modifica on an answered question: Continua confirms the same answer.
   assert.match(survey, /\(manual\(\) \|\| validQuestion\(question, answers\)\) && <button className="research-primary" type="submit">/);
   const path = q.questions('circoli', { sports: ['padel', 'tennis'], issues: ['cancellations'] });
