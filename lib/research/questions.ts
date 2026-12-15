@@ -54,7 +54,8 @@ export function updateAnswer(answers: Answers, id: string, values: string[]): An
   }
   if (id === 'requestChannel' && values[0] !== 'platform') delete next.requestPlatform;
   if (id === 'bookingTool' && values[0] !== 'platform') delete next.toolPlatform;
-  if (id === 'issues' && !values.some(issue => issue !== 'none')) delete next.consequences;
+  // Q09 asks about the consequences of the Q08 issues it recalls: any change to that set needs a fresh answer.
+  if (id === 'issues' && [...(answers.issues ?? [])].sort().join() !== [...values].sort().join()) delete next.consequences;
   return next;
 }
 export function questions(audience: Audience, answers: Answers): Question[] {

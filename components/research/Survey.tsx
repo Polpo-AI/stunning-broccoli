@@ -52,6 +52,8 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
   const title = useRef<HTMLHeadingElement>(null);
   const recall = useRef<HTMLDivElement>(null);
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Auto-advance only follows a pointer choice: arrow keys move through radios and must not skip the question.
+  const pointerChoice = useRef(false);
   const clearAdvance = () => {
     if (advanceTimer.current !== null) clearTimeout(advanceTimer.current);
     advanceTimer.current = null;
@@ -114,6 +116,9 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
     const updatedQuestion = questions(audience, updated)[step];
     // Multiple-choice and free-text questions require an explicit Continue action.
     // With multiple single-choice fields, only advance after the last is answered.
+    const byPointer = pointerChoice.current;
+    pointerChoice.current = false;
+    if (!byPointer) return;
     const screened = isPlayer && isScreenedOut(updated);
     if (!screened && (manual(updatedQuestion, updated) || !validQuestion(updatedQuestion, updated))) return;
     const lastStep = questions(audience, updated).length - 1;
@@ -188,7 +193,7 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
             {progress && <progress value={progress.value} max={progress.max} aria-label="Avanzamento del questionario" />}
             {question.recall && question.recall.length > 0 && <div ref={recall} id="question-recall" className="research-recall"><p>In riferimento a:</p><ul>{question.recall.map(item => <li key={item}>{item}</li>)}</ul><p>della domanda precedente.</p></div>}
             <h1 ref={title} tabIndex={-1} aria-describedby={question.recall?.length ? 'question-recall' : undefined}>{question.title}</h1><p className="research-hint" id="question-hint">{question.hint}</p>
-            <form onSubmit={event => { event.preventDefault(); next(); }} aria-describedby="question-hint">
+            <form onSubmit={event => { event.preventDefault(); next(); }} onPointerDownCapture={() => { pointerChoice.current = true; }} onKeyDownCapture={() => { pointerChoice.current = false; }} aria-describedby="question-hint">
               {question.fields.map(field => <Choices club={!isPlayer} groupTitle={question.title} key={field.id} field={field} values={answers[field.id] ?? []} onChange={values => choose(field, values)} text={texts[otherTextId(field.id)] ?? ''} onText={value => setText(otherTextId(field.id), value)} />)}
               {question.texts?.map(text => <label key={text.id} className="research-detail">{text.label} <span>(facoltativo, massimo {text.max} caratteri)</span><input type="text" maxLength={text.max} value={texts[text.id] ?? ''} onChange={event => setText(text.id, event.target.value)} placeholder={text.placeholder} /></label>)}
               {error && <p role="alert" className="research-error">{error}</p>}
