@@ -1,16 +1,15 @@
 'use client';
 
-import Image from 'next/image';
 import PolpoIcon from '@/components/landing/PolpoIcon';
 import { RESEARCH_PRIVACY_VERSION } from '@/lib/research/privacy';
 import { useEffect, useRef, useState } from 'react';
 import { type Answers, type Audience, type Field, type Texts, ageBandOf, compactAnswers, isScreenedOut, progressFor, showsQuestionCount, startScreen as firstScreen, isUnderAge, otherTextId, OTHER_TEXT_MAX, questions, relevantTexts, surveyVersion, toggle, updateAnswer, validQuestion } from '@/lib/research/questions';
 
 type Screen = 'intro' | 'questions' | 'review' | 'contact' | 'done' | 'screened';
-function Choices({ field, values, onChange, text, onText }: { field: Field; values: string[]; onChange: (values: string[]) => void; text: string; onText: (value: string) => void }) {
+function Choices({ field, values, onChange, text, onText, club, groupTitle }: { club: boolean; groupTitle: string; field: Field; values: string[]; onChange: (values: string[]) => void; text: string; onText: (value: string) => void }) {
   const limitReached = !!field.max && values.length >= field.max;
   return <fieldset className={field.scale ? 'research-field research-scale' : 'research-field'}>
-    <legend>{field.label}</legend>
+    <legend className={field.label ? undefined : "sr-only"}>{field.label || groupTitle}</legend>
     {field.optional && <p className="research-optional">Facoltativa: puoi continuare senza rispondere.</p>}
     {field.scale && <p className="research-scale-ends"><span>{field.options[0].label}</span><span>{field.options[4].label}</span></p>}{field.multi && <p className="research-selection" aria-live="polite">{values.length}{field.max ? ` di ${field.max}` : ''} selezioni{field.max ? ' · Puoi deselezionare per cambiare.' : ''}</p>}
     <div className="research-options">{field.options.map(option => {
@@ -21,21 +20,18 @@ function Choices({ field, values, onChange, text, onText }: { field: Field; valu
         <span>{field.scale && /^[1-5]$/.test(option.value) ? option.value : option.label}</span><span className="research-mark" aria-hidden="true">{checked ? '✓' : '+'}</span>
       </label>;
     })}</div>
-    {field.other && values.includes(field.other) && <label className="research-detail">Specifica (facoltativo)<input type="text" maxLength={OTHER_TEXT_MAX} value={text} onChange={event => onText(event.target.value)} placeholder="Scrivi in breve, senza nomi o recapiti" /></label>}
+    {field.other && values.includes(field.other) && <label className="research-detail">{club ? 'Specificare' : 'Specifica (facoltativo)'}<input type="text" required={club} maxLength={OTHER_TEXT_MAX} value={text} onChange={event => onText(event.target.value)} placeholder="Scrivi in breve, senza nomi o recapiti" /></label>}
   </fieldset>;
 }
 
 export default function Survey({ audience, collectionEnabled = false }: { audience: Audience; collectionEnabled?: boolean }) {
-    const startScreen: Screen = firstScreen(audience);
+  const startScreen: Screen = firstScreen(audience);
   const [screen, setScreen] = useState<Screen>(startScreen);
   // Do not steal focus or scroll on page load when the page opens on a question.
-  const skipFocus = useRef(audience === 'giocatori');
+  const skipFocus = useRef(startScreen === 'questions');
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Answers>({});
-  const [detail, setDetail] = useState('');
   const [texts, setTexts] = useState<Texts>({});
-  // Clubs choose the age band before starting; players answer Q12 at the end.
-  const [clubAgeBand, setAgeBand] = useState('');
   const [screenedForAge, setScreenedForAge] = useState(false);
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [receipts, setReceipts] = useState<{purpose: string; code: string}[]>([]);
@@ -45,12 +41,16 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
   const [contactEmail, setContactEmail] = useState('');
   const [contactPhone, setContactPhone] = useState('');
   const [contactName, setContactName] = useState('');
+  const [clubName, setClubName] = useState('');
+  const [clubContact, setClubContact] = useState('');
+  const [preferredTime, setPreferredTime] = useState('');
   const [researchContact, setResearchContact] = useState(false);
   const [contactSaved, setContactSaved] = useState(false);
   const [contactSending, setContactSending] = useState(false);
   const [submissionKey, setSubmissionKey] = useState('');
   const [contactKey, setContactKey] = useState('');
   const title = useRef<HTMLHeadingElement>(null);
+  const recall = useRef<HTMLDivElement>(null);
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clearAdvance = () => {
     if (advanceTimer.current !== null) clearTimeout(advanceTimer.current);
@@ -60,17 +60,17 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
     if (advanceTimer.current !== null) clearTimeout(advanceTimer.current);
   }, []);
   const isPlayer = audience === 'giocatori';
-  const ageBand = isPlayer ? ageBandOf(answers) ?? '' : clubAgeBand;
-  const ageConfirmed = ['14_17', '18_plus'].includes(ageBand);
+  const playerAgeBand = isPlayer ? ageBandOf(answers) : null;
   const allQuestions = questions(audience, answers);
   const question = allQuestions[step];
   const total = allQuestions.length;
   const last = total - 1;
   const progress = progressFor(audience, step, total);
   const version = surveyVersion(audience);
-  const adult = ageBand === '18_plus';
+  const adultPlayer = playerAgeBand === '18_plus';
   // Optional, multi-choice and free-text questions need an explicit Continue.
-  const manual = (item = question) => !!item && (!!item.texts?.length || item.fields.some(f => f.multi || f.optional || f.other));
+  // Clubs: a single choice moves on by itself, unless "Altro" opens the text to fill in.
+  const manual = (item = question, current = answers) => !!item && (!!item.texts?.length || item.fields.some(f => f.multi || f.optional || (f.other && (isPlayer || !!current[f.id]?.includes(f.other)))));
   function setText(id: string, value: string) { setTexts(previous => ({ ...previous, [id]: value })); setSubmissionKey(''); }
   useEffect(() => {
     if (screen === 'intro') return;
@@ -82,7 +82,9 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
       if (heading && window.matchMedia('(max-width: 700px)').matches) {
         // Align the actual question, not the container above its progress bar.
         // A fixed offset leaves room for the site header while showing answers immediately.
-        const headingTop = window.scrollY + heading.getBoundingClientRect().top;
+        // When question 9 recalls the previous answers, show that block first.
+        const target = recall.current ?? heading;
+        const headingTop = window.scrollY + target.getBoundingClientRect().top;
         const header = document.querySelector<HTMLElement>('header');
         const headerHeight = header?.getBoundingClientRect().height ?? 0;
         const offset = Math.min(headerHeight, 76) + 12;
@@ -92,11 +94,12 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
     return () => cancelAnimationFrame(frame);
   }, [screen, step]);
   function navigate(next: Screen) { clearAdvance(); setError(''); setScreen(next); }
-  function reset() { setScreenedForAge(false); setReceipts([]); setAnswers({}); setDetail(''); setTexts({}); setContactPhone(''); setContactName(''); setAgeBand(''); setConsentAccepted(false); setStep(0); setResponseSaved(false); setContactEmail(''); setResearchContact(false); setContactSaved(false); setSubmissionKey(''); setContactKey(''); navigate(startScreen); }
-  function finish() { setAnswers({}); setDetail(''); setTexts({}); setContactPhone(''); setContactName(''); setAgeBand(''); setConsentAccepted(false); setContactEmail(''); setResearchContact(false); setContactKey(''); navigate('done'); }
+  function reset() { setScreenedForAge(false); setReceipts([]); setAnswers({}); setTexts({}); setContactPhone(''); setContactName(''); setClubName(''); setClubContact(''); setPreferredTime(''); setConsentAccepted(false); setStep(0); setResponseSaved(false); setContactEmail(''); setResearchContact(false); setContactSaved(false); setSubmissionKey(''); setContactKey(''); navigate(startScreen); }
+  function finish() { setAnswers({}); setTexts({}); setContactPhone(''); setContactName(''); setClubName(''); setClubContact(''); setPreferredTime(''); setConsentAccepted(false); setContactEmail(''); setResearchContact(false); setContactKey(''); navigate('done'); }
   function next() {
     clearAdvance();
-    if (!validQuestion(question, answers)) { setError('Scegli una risposta per ogni gruppo.'); return; }
+    if (!isPlayer && question.fields.some(field => field.other && answers[field.id]?.includes(field.other) && !texts[otherTextId(field.id)]?.trim())) { setError('Specifica la risposta nel campo di testo.'); return; }
+    if (!validQuestion(question, answers)) { setError(!isPlayer && question.number === '03' ? 'Seleziona una fascia per ogni sport indicato.' : 'Scegli una risposta per ogni gruppo.'); return; }
     setError('');
     if (isPlayer && isScreenedOut(answers)) { setScreenedForAge(isUnderAge(answers)); setAnswers({}); setTexts({}); navigate('screened'); return; }
     if (step >= last) navigate('review'); else setStep(step + 1);
@@ -107,11 +110,12 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
     setSubmissionKey('');
     const updated = updateAnswer(answers, field.id, values);
     setAnswers(updated);
+    if (!isPlayer) setTexts(previous => relevantTexts(audience, updated, previous));
     const updatedQuestion = questions(audience, updated)[step];
     // Multiple-choice and free-text questions require an explicit Continue action.
     // With multiple single-choice fields, only advance after the last is answered.
     const screened = isPlayer && isScreenedOut(updated);
-    if (!screened && (manual(updatedQuestion) || !validQuestion(updatedQuestion, updated))) return;
+    if (!screened && (manual(updatedQuestion, updated) || !validQuestion(updatedQuestion, updated))) return;
     const lastStep = questions(audience, updated).length - 1;
     advanceTimer.current = setTimeout(() => {
       advanceTimer.current = null;
@@ -126,8 +130,8 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
     const key = submissionKey || crypto.randomUUID();
     setSubmissionKey(key);
     try {
-      const sentTexts = isPlayer ? relevantTexts(audience, answers, texts) : {};
-      const payload = { audience, surveyVersion: version, answers: compactAnswers(answers), ...(Object.keys(sentTexts).length ? { texts: sentTexts } : {}), ageConfirmed, ageBand, consentAccepted, privacyVersion: RESEARCH_PRIVACY_VERSION, ...(isPlayer ? {} : { detail }), idempotencyKey: key, website: '' };
+      const sentTexts = relevantTexts(audience, answers, texts);
+      const payload = { audience, surveyVersion: version, answers: compactAnswers(answers), ...(Object.keys(sentTexts).length ? { texts: sentTexts } : {}), ...(isPlayer ? { ageConfirmed: playerAgeBand !== null, ageBand: playerAgeBand } : {}), consentAccepted, privacyVersion: RESEARCH_PRIVACY_VERSION, idempotencyKey: key, website: '' };
       const result = await fetch('/api/research/responses', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), cache: 'no-store' });
       const receipt = await result.json().catch(() => null);
       if (!result.ok || receipt?.status !== 'saved') throw new Error(receipt?.message || 'Non possiamo confermare il salvataggio. Riprova.');
@@ -140,14 +144,17 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
   }
   async function saveContact(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!collectionEnabled || contactSending || contactSaved) return;
+    if (!collectionEnabled || !researchContact || contactSending || contactSaved || (isPlayer && !adultPlayer)) return;
     setContactSending(true); setError('');
+    const contact = clubContact.trim();
+    const email = isPlayer ? contactEmail.trim() : contact.includes('@') ? contact : '';
+    const phone = isPlayer ? contactPhone.trim() : email ? '' : contact;
     const key = contactKey || crypto.randomUUID();
     setContactKey(key);
     try {
       const result = await fetch('/api/research/contacts', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...(contactEmail.trim() ? { email: contactEmail.trim() } : {}), ...(contactPhone.trim() ? { phone: contactPhone.trim() } : {}), ...(contactName.trim() ? { name: contactName.trim() } : {}), researchContact, marketingOptIn: false, ageConfirmed, ageBand, consentAccepted: researchContact, privacyVersion: RESEARCH_PRIVACY_VERSION, idempotencyKey: key, website: '' }), cache: 'no-store',
+        body: JSON.stringify({ ...(email ? { email } : {}), ...(phone ? { phone } : {}), ...(contactName.trim() ? { name: contactName.trim() } : {}), ...(!isPlayer ? { clubName: clubName.trim(), preferredTime: preferredTime.trim() } : {}), researchContact, marketingOptIn: false, ageConfirmed: true, ageBand: '18_plus', consentAccepted: researchContact, privacyVersion: RESEARCH_PRIVACY_VERSION, idempotencyKey: key, website: '' }), cache: 'no-store',
       });
       const receipt = await result.json().catch(() => null);
       if (!result.ok || receipt?.status !== 'saved') throw new Error(receipt?.message || 'Non possiamo confermare il salvataggio del recapito. Riprova.');
@@ -157,28 +164,13 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
       setError(cause instanceof Error ? cause.message : 'Non possiamo confermare il salvataggio del recapito. Riprova.');
     } finally { setContactSending(false); }
   }
-  return <section className={isPlayer ? 'research research--aurora' : 'research'} aria-label={`Ricerca padel: ${audience}`}>
+  return <section className="research research--aurora" aria-label={`Ricerca padel: ${audience}`}>
     <div className="research-orbit" aria-hidden="true" />
     <div className="research-shell">
-      <div className="research-topline"><span>POLPO AI <span aria-hidden="true">/</span> {isPlayer ? 'RICERCA PADEL E TENNIS' : 'RICERCA PADEL'}</span><span className="research-badge">{collectionEnabled ? 'Ricerca · risposte salvate separatamente' : 'Anteprima · nessun invio'}</span></div>
-      {isPlayer && <div className="research-band" aria-hidden="true" />}
-      {screen === 'intro' ? <div className="research-intro">
-        <div className="research-intro-copy"><p className="research-eyebrow">{isPlayer ? 'IL PUNTO DI VISTA DI CHI GIOCA' : 'IL PUNTO DI VISTA DI CHI GESTISCE'}</p>
-          <h1 ref={title} tabIndex={-1}>{isPlayer ? <>La tua prossima partita.<br /><em>Come ci arrivi?</em></> : <>La vita del circolo.<br /><em>Vista da dentro.</em></>}</h1>
-          <p className="research-lead">{isPlayer ? 'Stiamo studiando come vengono organizzate le partite e le prenotazioni di padel e tennis. Ci interessano le tue esperienze reali, anche quando tutto funziona bene.' : 'Raccontaci come gestite prenotazioni, comunicazioni e attività quotidiane. Ci interessa anche ciò che funziona già bene.'}</p>
-          <p className="research-meta">{isPlayer ? 'Circa 3–4' : '7 domande · circa 4'} minuti · contatto facoltativo separato</p>
-          {isPlayer ? <p className="research-age-note">Per partecipare devi avere almeno 14 anni: la fascia d’età è chiesta alla fine del questionario.</p> : <>
-            <label className="research-age-check">La tua fascia di età <select aria-label="Fascia di età" value={clubAgeBand} onChange={event => setAgeBand(event.target.value)}><option value="">Scegli</option><option value="under_14">Meno di 14 anni</option><option value="14_17">14–17 anni</option><option value="18_plus">18 anni o più</option></select></label>
-            {clubAgeBand === 'under_14' && <p role="alert">Per questa ricerca devi avere almeno 14 anni. Non inviare dati.</p>}
-            <p className="research-age-note">La fascia di età è conservata solo nella prova del consenso. Per partecipare devi avere almeno 14 anni.</p>
-          </>}
-          <button className="research-primary research-start" disabled={!isPlayer && !ageConfirmed} onClick={() => navigate('questions')}>{collectionEnabled ? 'Inizia la ricerca' : 'Prova la survey'} <PolpoIcon name="outward" /></button>
-          <p className="research-fine">{collectionEnabled ? 'La partecipazione non richiede un recapito. Le risposte vengono inviate solo dopo il riepilogo e un tuo invio esplicito.' : 'Questa è una prova privata. Usa risposte fittizie: rimangono nella memoria di questa pagina, senza invio o salvataggio. Ricaricando o uscendo dalla pagina le perdi.'}</p>
-          {collectionEnabled && <p className="research-fine"><a href="/ricerca/informativa" target="_blank" rel="noopener noreferrer">Leggi l’informativa prima di iniziare</a>.</p>}
-        </div>
-        <div className="research-art" aria-hidden="true"><Image src="/immersive-a-hero.webp" alt="" fill sizes="(max-width: 700px) 100vw, 45vw" priority /><span>OTTO BRACCIA.<br />UN PO’ DI ASCOLTO.</span></div>
-      </div> : <div className="research-workspace">
-        <aside className="research-aside"><p className="research-eyebrow">{isPlayer ? 'GIOCATORI' : 'CIRCOLI'}</p><p className="research-aside-title">Prima ascoltare.<br /><em>Poi immaginare.</em></p><p>Non ci sono risposte giuste. Anche “nessun problema” ci aiuta a capire.</p><button className="research-text-button" disabled={sending || contactSending} onClick={reset}>Ricomincia la compilazione</button></aside>
+      <div className="research-topline"><span>POLPO AI <span aria-hidden="true">/</span> RICERCA PADEL E TENNIS</span><span className="research-badge">{collectionEnabled ? 'Ricerca · risposte salvate separatamente' : 'Anteprima · nessun invio'}</span></div>
+      <div className="research-band" aria-hidden="true" />
+      <div className="research-workspace">
+        <aside className="research-aside"><p className="research-eyebrow">{isPlayer ? 'GIOCATORI' : 'CIRCOLI'}</p><p className="research-aside-title">{isPlayer ? <>Prima ascoltare.<br /><em>Poi immaginare.</em></> : <>Come gestite le prenotazioni <em>nel vostro circolo?</em></>}</p><p>Non ci sono risposte giuste. Anche “nessun problema” ci aiuta a capire.</p><button className="research-text-button" disabled={sending || contactSending} onClick={reset}>Ricomincia la compilazione</button></aside>
         <div className="research-panel">
           {screen === 'questions' && <>
             {isPlayer && step === 0 && <div className="research-welcome">
@@ -187,39 +179,48 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
               <p className="research-incentive">Potresti ricevere sconti nei circoli che frequenti: chiedi al tuo circolo se ci sono promozioni per chi risponde.</p>
               <p className="research-fine">Circa 3–4 minuti. Per partecipare devi avere almeno 14 anni: la fascia d’età è chiesta alla fine. {collectionEnabled ? <>Le risposte vengono inviate solo dopo il riepilogo e un tuo invio esplicito. <a href="/ricerca/informativa" target="_blank" rel="noopener noreferrer">Leggi l’informativa</a>.</> : 'Questa è una prova privata: usa risposte fittizie, non vengono inviate né salvate.'}</p>
             </div>}
-            {progress?.label && <div className="research-progress-label"><span>Domanda {step + 1} di {total}</span><span>{Math.round(step / total * 100)}% del percorso</span></div>}
+            {!isPlayer && step === 0 && <div className="research-welcome">
+              <p className="research-eyebrow">Ricerca circoli · Padel e tennis</p>
+              <p className="research-lead">Polpo AI sta studiando come i circoli di padel e tennis gestiscono prenotazioni e comunicazioni. Le risposte servono per la ricerca; non è una proposta commerciale. Il questionario è volontario e dura circa 3 minuti.</p>
+              <p className="research-fine">{collectionEnabled ? <>La partecipazione non richiede un recapito. Le risposte vengono inviate solo dopo il riepilogo e un tuo invio esplicito. <a href="/ricerca/informativa" target="_blank" rel="noopener noreferrer">Leggi l’informativa</a>.</> : 'Questa è una prova privata: usa risposte fittizie, non vengono inviate né salvate.'}</p>
+            </div>}
+            {progress?.label && <div className="research-progress-label"><span>Domanda {question.number.replace(/^0/, '')} di 9</span><span>{Math.round(step / total * 100)}% del percorso</span></div>}
             {progress && <progress value={progress.value} max={progress.max} aria-label="Avanzamento del questionario" />}
-            <h1 ref={title} tabIndex={-1}>{question.title}</h1><p className="research-hint" id="question-hint">{question.hint}</p>
+            {question.recall && question.recall.length > 0 && <div ref={recall} id="question-recall" className="research-recall"><p>In riferimento a:</p><ul>{question.recall.map(item => <li key={item}>{item}</li>)}</ul><p>della domanda precedente.</p></div>}
+            <h1 ref={title} tabIndex={-1} aria-describedby={question.recall?.length ? 'question-recall' : undefined}>{question.title}</h1><p className="research-hint" id="question-hint">{question.hint}</p>
             <form onSubmit={event => { event.preventDefault(); next(); }} aria-describedby="question-hint">
-              {question.fields.map(field => <Choices key={field.id} field={field} values={answers[field.id] ?? []} onChange={values => choose(field, values)} text={texts[otherTextId(field.id)] ?? ''} onText={value => setText(otherTextId(field.id), value)} />)}
+              {question.fields.map(field => <Choices club={!isPlayer} groupTitle={question.title} key={field.id} field={field} values={answers[field.id] ?? []} onChange={values => choose(field, values)} text={texts[otherTextId(field.id)] ?? ''} onText={value => setText(otherTextId(field.id), value)} />)}
               {question.texts?.map(text => <label key={text.id} className="research-detail">{text.label} <span>(facoltativo, massimo {text.max} caratteri)</span><input type="text" maxLength={text.max} value={texts[text.id] ?? ''} onChange={event => setText(text.id, event.target.value)} placeholder={text.placeholder} /></label>)}
               {error && <p role="alert" className="research-error">{error}</p>}
-              <div className="research-actions">{isPlayer && step === 0 ? <span /> : <button type="button" className="research-secondary" onClick={() => { clearAdvance(); setError(''); step === 0 ? navigate('intro') : setStep(step - 1); }}>Indietro</button>}{manual() && <button className="research-primary" type="submit">{step >= last ? 'Rivedi le risposte' : 'Continua'} <PolpoIcon name="outward" /></button>}</div>
+              <div className="research-actions">{step === 0 ? <span /> : <button type="button" className="research-secondary" onClick={() => { clearAdvance(); setError(''); setStep(step - 1); }}>Indietro</button>}{/* A question already answered (back, or Modifica from the review) keeps Continua, so the same answer can be confirmed. */}{(manual() || validQuestion(question, answers)) && <button className="research-primary" type="submit">{step >= last ? 'Rivedi le risposte' : 'Continua'} <PolpoIcon name="outward" /></button>}</div>
             </form>
           </>}
           {screen === 'review' && <>
-            <p className="research-eyebrow">{showsQuestionCount(audience) ? `${total} DI ${total} · RIEPILOGO LOCALE` : 'RIEPILOGO'}</p><h1 ref={title} tabIndex={-1}>Tutto come volevi?</h1><p className="research-hint">Puoi correggere le scelte. Nessuna risposta è stata inviata.</p>
-            <ol className="research-review">{allQuestions.map((item, index) => <li key={item.number}><div><h2>{index + 1}. {item.title}</h2>{item.fields.map(field => <p key={field.id}><strong>{field.label}: </strong>{(answers[field.id] ?? []).map(value => field.options.find(option => option.value === value)?.label).filter(Boolean).join('; ') || (field.optional ? 'Nessuna risposta' : 'Da completare')}{field.other && answers[field.id]?.includes(field.other) && texts[otherTextId(field.id)]?.trim() ? ` (${texts[otherTextId(field.id)].trim()})` : ''}</p>)}{item.texts?.map(text => <p key={text.id}><strong>{text.label} </strong>{texts[text.id]?.trim() || 'Nessuna risposta'}</p>)}{item.detail && detail && <p>{detail}</p>}</div><button aria-label={`Modifica domanda ${index + 1}`} disabled={sending} onClick={() => { setStep(index); navigate('questions'); }}>Modifica</button></li>)}</ol>
-            {!isPlayer && <label className="research-detail">Vuoi aggiungere un dettaglio alla priorità indicata? <span>(facoltativo, massimo 300 caratteri)</span><textarea maxLength={300} rows={3} value={detail} disabled={sending} onChange={event => { setDetail(event.target.value); setSubmissionKey(''); }} placeholder="Cosa miglioreresti o manterresti? Senza nomi, recapiti o dati di altre persone." /><small>{detail.length}/300 · Evita nomi e informazioni identificative.</small></label>}
+            <p className="research-eyebrow">{showsQuestionCount(audience) ? 'RIEPILOGO DELLE RISPOSTE' : 'RIEPILOGO'}</p><h1 ref={title} tabIndex={-1}>Tutto come volevi?</h1><p className="research-hint">Puoi correggere le scelte. Nessuna risposta è stata inviata.</p>
+            <ol className="research-review">{allQuestions.map((item, index) => <li key={item.number}><div><h2>{isPlayer ? index + 1 : item.number.replace(/^0/, '')}. {item.title}</h2>{item.fields.map(field => <p key={field.id}>{field.label && <strong>{field.label}: </strong>}{(answers[field.id] ?? []).map(value => field.options.find(option => option.value === value)?.label).filter(Boolean).join('; ') || (field.optional ? 'Nessuna risposta' : 'Da completare')}{field.other && answers[field.id]?.includes(field.other) && texts[otherTextId(field.id)]?.trim() ? ` (${texts[otherTextId(field.id)].trim()})` : ''}</p>)}{item.texts?.map(text => <p key={text.id}><strong>{text.label} </strong>{texts[text.id]?.trim() || 'Nessuna risposta'}</p>)}</div><button aria-label={`Modifica domanda ${isPlayer ? index + 1 : item.number}`} disabled={sending} onClick={() => { setStep(index); navigate('questions'); }}>Modifica</button></li>)}</ol>
+
             {collectionEnabled && <label className="research-age-check"><input type="checkbox" checked={consentAccepted} disabled={sending} onChange={event => setConsentAccepted(event.target.checked)} /><span>Ho letto l’<a href="/ricerca/informativa" target="_blank" rel="noopener noreferrer">informativa</a> e acconsento al trattamento delle risposte per questa ricerca. Posso revocare il consenso con il codice ricevuto. Nessun marketing.</span></label>}
             {error && <p role="alert" className="research-error">{error}</p>}
             <div className="research-actions"><button className="research-secondary" disabled={sending} onClick={() => { setStep(last); navigate('questions'); }}>Indietro</button><button className="research-primary" disabled={sending || (collectionEnabled && !consentAccepted)} onClick={() => { const missing = allQuestions.findIndex(item => !validQuestion(item, answers)); if (missing >= 0) { setStep(missing); navigate('questions'); setError('Completa questa domanda dopo la modifica del percorso.'); } else if (collectionEnabled) void saveResponse(); else navigate('contact'); }}>{sending ? 'Salvataggio…' : collectionEnabled ? 'Invia le risposte' : 'Prosegui senza invio'} →</button></div>
           </>}
           {screen === 'contact' && <>
-            <p className="research-eyebrow">FUORI DAL QUESTIONARIO · FACOLTATIVO</p><h1 ref={title} tabIndex={-1}>{isPlayer ? <>Grazie per le risposte.<br /><em>Ci racconti di più?</em></> : <>Restare in contatto?<br /><em>Sceglierai tu.</em></>}</h1>
-            <p className="research-hint">{collectionEnabled && responseSaved ? 'Le risposte sono state salvate. ' : ''}{isPlayer ? 'Se vuoi, puoi lasciare un recapito per un colloquio di ricerca di circa 15 minuti. Non è obbligatorio per inviare il questionario.' : 'Se vuoi essere ricontattato per questa ricerca, puoi lasciare un recapito facoltativo, archiviato separatamente.'}</p>
-            {isPlayer && adult && <p className="research-incentive">Potresti ricevere sconti nei circoli che frequenti: chiedi al tuo circolo se ci sono promozioni per chi risponde o partecipa al colloquio.</p>}
-            {!adult ? <><p className="research-fine">Il ricontatto è riservato ai maggiorenni: per chi ha 14–17 anni non raccogliamo recapiti.</p><div className="research-actions"><span /><button className="research-primary" onClick={finish}>Termina</button></div></> : collectionEnabled ? <form onSubmit={saveContact}><fieldset className="research-contact"><legend>Contatto facoltativo, separato dalle risposte</legend>
-              <label><input type="checkbox" disabled={contactSaved || contactSending} checked={researchContact} onChange={event => { setResearchContact(event.target.checked); setContactKey(''); }} /> Desidero essere ricontattato/a per un breve colloquio di ricerca. Acconsento al trattamento dei recapiti che indico per organizzare il colloquio{isPlayer ? ' e per ricevere l’eventuale sconto' : ''}; posso revocare il consenso in qualsiasi momento.</label>
+            <p className="research-eyebrow">FUORI DAL QUESTIONARIO · FACOLTATIVO</p><h1 ref={title} tabIndex={-1}>{isPlayer ? <>Grazie per le risposte.<br /><em>Ci racconti di più?</em></> : <>Restare in contatto?<br /><em>Un’intervista di ricerca.</em></>}</h1>
+            <p className="research-hint">{collectionEnabled && responseSaved ? 'Le risposte sono state salvate. ' : ''}{isPlayer ? 'Se vuoi, puoi lasciare un recapito per un colloquio di ricerca di circa 15 minuti. Non è obbligatorio per inviare il questionario.' : "Grazie per il contributo. Se desideri raccontarci meglio le procedure del tuo circolo, puoi chiedere un’intervista di ricerca di circa 20–25 minuti. È facoltativa e non comporta impegni commerciali."}</p>
+            {adultPlayer && <p className="research-incentive">Potresti ricevere sconti nei circoli che frequenti: chiedi al tuo circolo se ci sono promozioni per chi risponde o partecipa al colloquio.</p>}
+            {isPlayer && !adultPlayer ? <><p className="research-fine">Il ricontatto è riservato ai maggiorenni: per chi ha 14–17 anni non raccogliamo recapiti.</p><div className="research-actions"><span /><button className="research-primary" onClick={finish}>Termina</button></div></> : collectionEnabled ? <form onSubmit={saveContact}><fieldset className="research-contact"><legend>Contatto facoltativo, separato dalle risposte</legend>
+              <label><input type="checkbox" disabled={contactSaved || contactSending} checked={researchContact} onChange={event => { setResearchContact(event.target.checked); setContactKey(''); }} /> Desidero essere ricontattato/a per un breve colloquio di ricerca. {!isPlayer && 'Confermo di essere maggiorenne. '}Acconsento al trattamento dei recapiti che indico per organizzare il colloquio{isPlayer ? ' e per ricevere l’eventuale sconto' : ''}; posso revocare il consenso in qualsiasi momento.</label>
               {researchContact && <>
-                <label>Nome (facoltativo)<input type="text" disabled={contactSaved || contactSending} maxLength={80} autoComplete="given-name" value={contactName} onChange={event => { setContactName(event.target.value); setContactKey(''); }} /></label>
-                <label>Email<input type="email" disabled={contactSaved || contactSending} maxLength={254} autoComplete="email" value={contactEmail} onChange={event => { setContactEmail(event.target.value); setContactKey(''); }} /></label>
+                <label>{isPlayer ? 'Nome (facoltativo)' : 'Nome e cognome'}<input type="text" required={!isPlayer} disabled={contactSaved || contactSending} maxLength={80} autoComplete={isPlayer ? "given-name" : "name"} value={contactName} onChange={event => { setContactName(event.target.value); setContactKey(''); }} /></label>
+                {!isPlayer && <label>Nome circolo<input type="text" required maxLength={120} autoComplete="organization" disabled={contactSaved || contactSending} value={clubName} onChange={event => { setClubName(event.target.value); setContactKey(''); }} /></label>}
+                {isPlayer ? <><label>Email<input type="email" disabled={contactSaved || contactSending} maxLength={254} autoComplete="email" value={contactEmail} onChange={event => { setContactEmail(event.target.value); setContactKey(''); }} /></label>
                 <label>oppure telefono<input type="tel" disabled={contactSaved || contactSending} maxLength={24} autoComplete="tel" value={contactPhone} onChange={event => { setContactPhone(event.target.value); setContactKey(''); }} /></label>
+                </> : <label>Email o telefono<input type="text" required maxLength={254} disabled={contactSaved || contactSending} value={clubContact} onChange={event => { setClubContact(event.target.value); setContactKey(''); }} /></label>}
+                {!isPlayer && <label>Fascia oraria preferita (facoltativa)<input type="text" maxLength={80} disabled={contactSaved || contactSending} value={preferredTime} onChange={event => { setPreferredTime(event.target.value); setContactKey(''); }} /></label>}
               </>}
               <p className="research-fine">Basta un’email o un telefono. Il recapito serve solo per il colloquio di ricerca{isPlayer ? ' e per l’eventuale sconto a chi lo svolge' : ''}, non attiva comunicazioni promozionali e resta separato dalle risposte. <a href="/ricerca/informativa" target="_blank" rel="noopener noreferrer">Leggi l’informativa dedicata</a>.</p>
               {error && <p role="alert" className="research-error">{error}</p>}
               {contactSaved && <p role="status">Il recapito è stato salvato separatamente.</p>}
-              <div className="research-actions"><button type="button" className="research-secondary" onClick={finish}>{contactSaved ? 'Termina' : 'Termina senza lasciare recapiti'}</button><button className="research-primary" disabled={contactSending || contactSaved || !researchContact || (!contactEmail.trim() && !contactPhone.trim())}>{contactSending ? 'Salvataggio…' : contactSaved ? 'Salvato' : 'Salva il recapito'}</button></div>
+              <div className="research-actions"><button type="button" className="research-secondary" disabled={contactSending} onClick={finish}>{contactSaved ? 'Termina' : 'Termina senza lasciare recapiti'}</button><button className="research-primary" disabled={contactSending || contactSaved || !researchContact || (isPlayer ? !contactEmail.trim() && !contactPhone.trim() : !clubContact.trim())}>{contactSending ? 'Salvataggio…' : contactSaved ? 'Salvato' : 'Salva il recapito'}</button></div>
             </fieldset></form> : <>
               <fieldset disabled className="research-contact"><legend>Contatto non disponibile nella preview</legend><label><input type="checkbox" /> Desidero essere ricontattato/a per un breve colloquio di ricerca.</label><label>Nome (facoltativo)<input type="text" placeholder="Campo disattivato" autoComplete="off" /></label><label>Email<input type="email" placeholder="Campo disattivato" autoComplete="off" /></label><label>oppure telefono<input type="tel" placeholder="Campo disattivato" autoComplete="off" /></label></fieldset>
               <p className="research-fine">Qui non raccogliamo recapiti né richieste di ricontatto. L’informativa e il sistema di raccolta devono essere completati prima dell’attivazione.</p>
@@ -229,7 +230,7 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
           {screen === 'screened' && <><p className="research-eyebrow">GRAZIE</p><h1 ref={title} tabIndex={-1}>Grazie lo stesso.<br /><em>Qui ci fermiamo.</em></h1><p className="research-lead">{screenedForAge ? 'Per partecipare a questa ricerca devi avere almeno 14 anni. Non abbiamo inviato né salvato nessuna risposta.' : 'Questa ricerca riguarda chi ha giocato o seguito lezioni di padel o tennis negli ultimi 3 mesi. Non abbiamo inviato né salvato nessuna risposta.'}</p><button className="research-primary" onClick={reset}>Chiudi</button></>}
           {screen === 'done' && <><p className="research-eyebrow">{responseSaved ? 'RICERCA COMPLETATA' : 'PROVA COMPLETATA'}</p><h1 ref={title} tabIndex={-1}>{responseSaved ? <>Grazie.<br /><em>La tua voce conta.</em></> : <>Grazie per la prova.<br /><em>Qui ci fermiamo.</em></>}</h1><p className="research-lead">{responseSaved ? 'Le risposte sono state salvate. Il recapito è stato gestito separatamente solo se lo hai richiesto.' : 'Nessun dato è stato inviato. Le risposte della prova sono state cancellate dalla memoria della pagina.'}</p><button className="research-primary" onClick={reset}>{responseSaved ? 'Chiudi' : 'Prova di nuovo ↗'}</button></>}
         </div>
-      </div>}
+      </div>
       {receipts.length > 0 && <aside className="research-privacy" aria-label="Codici di revoca"><h2>Conserva i tuoi codici di revoca</h2><p>Copiali prima di chiudere o ricominciare: non li salviamo nel browser. Chi li possiede può cancellare i dati corrispondenti.</p>{receipts.map(receipt => <p key={receipt.purpose}>{receipt.purpose === 'response' ? 'Risposte' : 'Recapito'}: <code>{receipt.code}</code></p>)}<a href="/ricerca/revoca">Revoca il consenso e cancella i dati</a></aside>}
       <details className="research-privacy"><summary>Informazioni sulla ricerca e sui dati</summary>{collectionEnabled ? <><p>Le risposte vengono inviate ai server di Polpo AI dopo il tuo invio esplicito. Non includono IP, user agent, email o identificativi pubblicitari nel dataset di ricerca. I recapiti, se forniti, sono acquisiti separatamente e non collegati alle risposte. <a href="/ricerca/informativa" target="_blank" rel="noopener noreferrer">Leggi l’informativa dedicata</a>.</p><p>Hosting, protezione anti-abuso e registri tecnici possono trattare dati tecnici di navigazione. Le risposte sono conservate per il periodo indicato nell’informativa.</p></> : <><p>Le risposte restano nella memoria della pagina e non vengono trasmesse, registrate nei log applicativi o conservate in cookie e storage del browser. Non inserire dati reali o informazioni su altre persone. I campi contatto e consenso sono disabilitati. I servizi di analytics dell’app non vengono montati su queste pagine.</p><p>Il servizio di hosting e la protezione di accesso possono trattare dati tecnici di navigazione: questa prova non promette anonimato assoluto. Prima della raccolta serviranno un’informativa approvata con titolare, finalità, basi giuridiche, conservazione, destinatari e diritti, più un backend verificato. Non usiamo la bozza privacy della mini-consulenza come informativa per la ricerca.</p></>}<p>La ricerca esplora comportamenti e intenzioni dichiarate. Non misura disponibilità a pagare, compatibilità tecnica con gestionali o risultati economici. Nessuna funzione AI è attivata.</p></details>
     </div>

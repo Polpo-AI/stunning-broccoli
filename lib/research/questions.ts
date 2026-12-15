@@ -5,13 +5,12 @@ export type Texts = Record<string, string>;
 export type Option = { value: string; label: string };
 export type Field = { id: string; label: string; options: Option[]; multi?: boolean; max?: number; exclusive?: string[]; scale?: boolean; optional?: boolean; other?: string };
 export type OpenText = { id: string; label: string; placeholder: string; max: number };
-export type Question = { number: string; title: string; hint: string; fields: Field[]; detail?: boolean; texts?: OpenText[] };
+/** `recall` lists, above the title, the answers given to the previous question that this one refers to. */
+export type Question = { number: string; title: string; hint: string; fields: Field[]; detail?: boolean; texts?: OpenText[]; recall?: string[] };
 const options = (items: string[]): Option[] => items.map(item => { const [value, label] = item.split('|'); return { value, label }; });
 const field = (id: string, label: string, items: string[], extra: Partial<Field> = {}): Field => ({ id, label, options: options(items), ...extra });
-const skip = 'skip|Preferisco non rispondere';
-/** Each audience has its own questionnaire version: the player survey changed in v5, the club survey did not. */
-/** Players open straight on the first question; clubs keep the intro with the age check. */
-export const startScreen = (audience: Audience): 'intro' | 'questions' => audience === 'giocatori' ? 'questions' : 'intro';
+/** Both surveys open straight on the first question, with the introduction above it. */
+export const startScreen = (_audience: Audience): 'intro' | 'questions' => 'questions';
 /** Players are not told how many questions there are. */
 export const showsQuestionCount = (audience: Audience) => audience !== 'giocatori';
 /** Players see a bare progress bar (no number) on the first 11 questions only; clubs see count and percentage. */
@@ -21,7 +20,7 @@ export function progressFor(audience: Audience, step: number, total: number): { 
   if (step >= PLAYER_PROGRESS_STEPS) return null;
   return { value: step, max: PLAYER_PROGRESS_STEPS, label: false };
 }
-export const SURVEY_VERSIONS: Record<Audience, string> = { giocatori: 'padel-players-v5', circoli: 'padel-surveys-v4' };
+export const SURVEY_VERSIONS: Record<Audience, string> = { giocatori: 'padel-players-v5', circoli: 'padel-clubs-v6' };
 export const surveyVersion = (audience: Audience) => SURVEY_VERSIONS[audience];
 /** Free text attached to an "Altro" option is stored under `<fieldId>Other`. */
 export const otherTextId = (fieldId: string) => `${fieldId}Other`;
@@ -50,12 +49,15 @@ export function updateAnswer(answers: Answers, id: string, values: string[]): An
   if (id === 'bookingChannel') delete next.platform;
   if (id === 'sameChannel') delete next.changeChannel;
   if (id === 'changes' && values[0] !== 'none' && next.sameChannel?.[0] === 'never') { delete next.sameChannel; delete next.changeChannel; }
-  if (id === 'mainActivity') { delete next.activeHours; delete next.incidents; }
-  if (id === 'problems') { delete next.activeHours; delete next.mainActivity; delete next.incidents; }
+  if (id === 'sports') {
+    for (const sport of ['tennis', 'padel', 'pickleball']) if (!values.includes(sport)) delete next['courts_' + sport];
+  }
+  if (id === 'requestChannel' && values[0] !== 'platform') delete next.requestPlatform;
+  if (id === 'bookingTool' && values[0] !== 'platform') delete next.toolPlatform;
+  if (id === 'issues' && !values.some(issue => issue !== 'none')) delete next.consequences;
   return next;
 }
 export function questions(audience: Audience, answers: Answers): Question[] {
-  const scale = (id: string, label: string, low: string, high: string, allowSkip = true) => field(id, label, [`1|1 — ${low}`, '2|2', '3|3', '4|4', `5|5 — ${high}`, ...(allowSkip ? ['na|Non applicabile', skip] : [])], { scale: true });
   if (audience === 'giocatori') {
     const sport = field('sport', 'Sport praticato negli ultimi 3 mesi', ['padel|Padel', 'tennis|Tennis', 'no|No'], { multi: true, exclusive: ['no'] });
     const sportHint = 'Considera sia le partite sia le lezioni. Puoi selezionare più risposte.';
@@ -90,15 +92,20 @@ export function questions(audience: Audience, answers: Answers): Question[] {
       ] },
     ];
   }
-  const activities = ['messages|Rispondere alle richieste e seguire le conferme', 'booking|Inserire o aggiornare prenotazioni', 'cancellations|Gestire cancellazioni e sostituzioni', 'players|Trovare giocatori per le partite', 'levels|Valutare livelli e abbinamenti', 'admin|Prima nota, pagamenti e riconciliazioni', 'other|Un’altra attività'];
+  const courts = ['tennis','padel','pickleball'].filter(sport => answers.sports?.includes(sport));
+  const issues = field('issues', '', ['unanswered|Richieste rimaste senza risposta', 'overlaps|Sovrapposizioni o errori di orario', 'repeated_contacts|Molti contatti per confermare o spostare', 'cancellations|Cancellazioni', 'empty_courts|Campi rimasti vuoti', 'incomplete_info|Informazioni incomplete o errate', 'none|Nessuna di queste'], { multi: true, exclusive: ['none'] });
   return [
-    { number: '01', title: 'Qual è il tuo ruolo e quanti campi ha il circolo?', hint: 'Non servono il nome del circolo né altre informazioni identificative.', fields: [field('role', 'Il tuo ruolo principale', ['owner|Titolare / socio', 'manager|Responsabile operativo', 'reception|Segreteria / prenotazioni', 'coach|Maestro / referente livelli', 'other|Altro ruolo']), field('courts', 'Campi da padel del circolo', ['1_2|1–2', '3_5|3–5', '6_9|6–9', '10_plus|10 o più'])] },
-    { number: '02', title: 'Quali strumenti usate per prenotazioni e comunicazioni?', hint: 'Puoi indicarne più di uno, anche se svolgono funzioni diverse.', fields: [field('tools', 'Strumenti attuali', ['playtomic|Playtomic', 'management|Un altro gestionale / app di prenotazione', 'whatsapp|WhatsApp', 'phone|Telefono', 'email|Email', 'paper|Agenda cartacea / fogli di calcolo', 'other|Altri strumenti', 'none|Nessuno strumento'], { multi: true, exclusive: ['none', ] })] },
-    { number: '03', title: 'Quali attività creano più difficoltà operative?', hint: 'Scegli al massimo due attività, pensando alle ultime 4 settimane. Anche nessuna difficoltà è una risposta utile.', fields: [field('problems', 'Attività problematiche', [...activities, 'none|Nessuna difficoltà rilevante'], { multi: true, max: 2, exclusive: ['none', ] })] },
-    { number: '04', title: 'Quanto lavoro attivo richiede l’attività più impegnativa?', hint: 'In una settimana tipica delle ultime 4, somma le ore effettivamente lavorate dalle persone coinvolte. Escludi attesa e durata del turno.', fields: [...(answers.problems?.length && !answers.problems.some(v => ['none', ].includes(v)) ? [field('mainActivity', 'Quale delle attività indicate pesa di più?', activities.filter(item => answers.problems.includes(item.split('|')[0])))] : [field('mainActivity', 'A quale attività riferisci la stima?', [...activities, 'na|Nessuna / non applicabile'])]), field('activeHours', 'Ore di lavoro attivo a settimana', ['zero|Nessuna', 'under_1|Meno di 1 ora', '1_3|Da 1 a meno di 4 ore', '4_7|Da 4 a meno di 8 ore', '8_plus|8 ore o più', 'na|Non applicabile']), field('incidents', 'Nelle ultime 4 settimane, quante volte questa attività ha causato ritardi, errori o richieste non gestite?', ['zero|Mai', 'one|Una volta', '2_3|2–3 volte', '4_plus|4 o più volte', 'na|Non applicabile'])] },
-    { number: '05', title: 'Quanto sei soddisfatto degli strumenti attuali?', hint: 'Considera nel complesso gli strumenti che usi nel tuo ruolo.', fields: [scale('satisfaction', 'Soddisfazione attuale', 'Per nulla soddisfatto', 'Molto soddisfatto', false)] },
-    { number: '06', title: 'Quale operazione miglioreresti per prima?', hint: 'Scegli una sola priorità. Puoi aggiungere cosa dovrebbe migliorare o restare invariato.', fields: [field('priority', 'Prima priorità', [...activities, 'none|Non cambierei nulla al momento'])], detail: true },
-    { number: '07', title: 'Se trovassimo una soluzione compatibile con i tuoi strumenti e con condizioni economiche chiare, quale passo valuteresti?', hint: 'La compatibilità non è verificata. La risposta indica solo un interesse dichiarato: non equivale a un impegno di acquisto.', fields: [field('interest', 'Possibile prossimo passo', ['demo|Vedere una dimostrazione pratica', 'technical|Verificare la compatibilità con il gestionale', 'offer|Valutare una proposta economica', 'later|Forse più avanti: non è una priorità', 'no|Non siamo interessati'])] },
+    { number: '01', title: 'Quale ruolo ricopri nel circolo?', hint: '', fields: [field('role', '', ['owner|Proprietario/a o gestore/trice', 'reception|Segreteria / reception', 'director|Direttore sportivo / maestro', 'other|Altro'], { other: 'other' })] },
+    { number: '02', title: 'Quali sport si praticano nel circolo?', hint: '', fields: [field('sports', '', ['padel|Padel', 'tennis|Tennis', 'pickleball|Pickleball', 'football|Calcio / calcetto', 'other|Altri sport'], { multi: true, other: 'other' })] },
+    ...(courts.length ? [{ number: '03', title: 'Quanti campi sono disponibili nel circolo?', hint: 'Seleziona una fascia per ciascuno sport per continuare.', fields: courts.map(sport => field('courts_' + sport, sport[0].toUpperCase() + sport.slice(1), ['zero|0', 'one_two|1–2', 'three_four|3–4', 'more_four|Più di 4'])) }] : []),
+    { number: '04', title: 'Da quale canale arriva il maggior numero di richieste di prenotazione?', hint: '', fields: [field('requestChannel', '', ['phone|Telefono', 'chat|WhatsApp / altre chat', 'club_web|Sito o app del circolo', 'platform|Piattaforma esterna', 'in_person|Di persona', 'other|Altro (specificare)'], { other: 'other' })] },
+    ...(answers.requestChannel?.[0] === 'platform' ? [{ number: '04a', title: 'Quale piattaforma?', hint: '', fields: [field('requestPlatform', '', ['playtomic|Playtomic', 'sportclubby|Sportclubby', 'wansport|Wansport', 'matchi|MATCHi', 'prenotauncampo|PrenotaUnCampo.eu', 'other|Altra piattaforma'], { other: 'other' })] }] : []),
+    { number: '05', title: 'Quale strumento usate principalmente per registrare le prenotazioni?', hint: '', fields: [field('bookingTool', '', ['platform|Piattaforma esterna di prenotazione', 'digital|Foglio o calendario digitale', 'paper|Agenda cartacea', 'other|Altro (specificare)'], { other: 'other' })] },
+    ...(answers.bookingTool?.[0] === 'platform' ? [{ number: '05a', title: 'Quale piattaforma?', hint: '', fields: [field('toolPlatform', '', ['playtomic|Playtomic', 'sportclubby|Sportclubby', 'wansport|Wansport', 'matchi|MATCHi', 'prenotauncampo|PrenotaUnCampo.eu', 'other|Altra piattaforma'], { other: 'other' })] }] : []),
+    { number: '06', title: 'Per quali altre attività usate questo strumento?', hint: '', fields: [field('activities', '', ['lessons|Lezioni e maestri', 'payments|Pagamenti', 'communications|Comunicazioni ai clienti', 'tournaments|Gestione dei tornei', 'other|Altro (specificare)', 'none|Nessun’altra attività'], { multi: true, other: 'other', exclusive: ['none'] })] },
+    { number: '07', title: 'Quale canale ha portato più nuovi clienti negli ultimi 12 mesi?', hint: '', fields: [field('acquisition', '', ['referral|Passaparola / amici', 'web|Ricerca web / mappe', 'social|Social network', 'ads|Pubblicità', 'platforms|Piattaforme di prenotazione', 'events|Eventi / iniziative del circolo', 'unknown|Non so'])] },
+    { number: '08', title: 'Quali di questi problemi si sono verificati negli ultimi 3 mesi?', hint: '', fields: [issues] },
+    ...(answers.issues?.some(issue => issue !== 'none') ? [{ number: '09', title: 'Quali conseguenze si sono verificate per il circolo?', hint: '', recall: issues.options.filter(option => option.value !== 'none' && answers.issues?.includes(option.value)).map(option => option.label), fields: [field('consequences', '', ['staff_time|Il personale ha dovuto dedicare più tempo a gestire le prenotazioni', 'unused|Campo o lezione rimasti inutilizzati', 'lost_booking|Prenotazione non conclusa', 'complaint|Reclamo o insoddisfazione del cliente', 'none|Nessuna conseguenza rilevante'], { multi: true, exclusive: ['none'] })] }] : []),
   ];
 }
 const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
@@ -106,7 +113,7 @@ export function validQuestion(question: Question, answers: Answers): boolean {
   return question.fields.every(field => {
     const values = answers[field.id] ?? [];
     if (values.length === 0) return !!field.optional;
-    return values.every(value => field.options.some(option => option.value === value)) &&
+    return new Set(values).size === values.length && values.every(value => field.options.some(option => option.value === value)) &&
       values.length <= (field.multi ? field.max ?? Infinity : 1) &&
       !(values.length > 1 && values.some(value => field.exclusive?.includes(value)));
   });
@@ -144,15 +151,14 @@ export function validAnswerSet(audience: Audience, answers: unknown, detail?: un
   if (Object.keys(input).some(key => !allowed.has(key)) || required.some(key => !Object.hasOwn(input, key))) return false;
   if (!relevant.every(question => validQuestion(question, validInput))) return false;
   if (texts !== undefined) {
-    if (audience !== 'giocatori' || !texts || typeof texts !== 'object' || Array.isArray(texts)) return false;
+    if (!texts || typeof texts !== 'object' || Array.isArray(texts)) return false;
     const slots = new Map(textSlots(audience, validInput).map(slot => [slot.id, slot.max]));
     for (const [key, value] of Object.entries(texts as Record<string, unknown>)) {
       const max = slots.get(key);
       if (!max || typeof value !== 'string' || !value.trim() || value !== value.trim() || value.length > max || CONTROL.test(value)) return false;
     }
   }
-  if (audience === 'giocatori' && detail !== undefined) return false;
-  if (detail !== undefined && (typeof detail !== 'string' || detail.length > 300 || CONTROL.test(detail))) return false;
-  if (audience === 'circoli' && input.priority !== undefined && !Array.isArray(input.priority)) return false;
+  if (detail !== undefined) return false;
+  if (audience === 'circoli' && textSlots(audience, validInput).some(slot => !Object.hasOwn(texts ?? {}, slot.id))) return false;
   return true;
 }

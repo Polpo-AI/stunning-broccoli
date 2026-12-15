@@ -400,3 +400,6 @@
 }
 
 .research--aurora :is(.research-age-check, .research-contact) input[type=checkbox] { accent-color: rgb(var(--au-cyan)); }
+
+/* Domanda che richiama le risposte della precedente (circoli, domanda 9) */
+.research--aurora .research-recall { color: var(--au-soft); }
