@@ -50,7 +50,15 @@ begin
  assert public.research_notification_allowed();
  select * into w from public.research_withdraw('response',repeat('8',64),repeat('9',64)); assert w.code='revoked' and w.email_notified;
  select * into w from public.research_withdraw('response',repeat('a',64),repeat('9',64)); assert w.code='revoked' and not w.email_notified;
- begin perform public.research_submit_response('giocatori','padel-players-v5','{"sport":["padel"]}',null,null,repeat('0',64),repeat('b',64),repeat('c',64),'18_plus','padel-research-privacy-v4'); raise exception 'unknown privacy should be rejected'; exception when raise_exception then null; end;
+-- v4 informativa: risposte a 12 mesi solo con consenso v4; v3 resta a 90 giorni; recapiti sempre a 90 giorni.
+ select * into r from public.research_submit_response('giocatori','padel-players-v5','{"sport":["padel"]}',null,null,repeat('d',64),repeat('b',64),repeat('9',64),'18_plus','padel-research-privacy-v4'); assert r.code='accepted';
+ assert (select expires_at = acquired_at + interval '12 months' from research_private.survey_responses where idempotency_hash=repeat('d',64));
+ select * into r from public.research_submit_response('giocatori','padel-players-v5','{"sport":["padel"]}',null,null,repeat('e',64),repeat('b',64),repeat('9',64),'18_plus','padel-research-privacy-v3'); assert r.code='accepted';
+ assert (select expires_at <= acquired_at + interval '91 days' from research_private.survey_responses where idempotency_hash=repeat('e',64));
+ select * into r from public.research_submit_contact(null,'+393331234569',null,true,false,'padel-research-privacy-v4',repeat('f',63)||'0',repeat('f',64),repeat('c',64),'18_plus'); assert r.code='accepted';
+ assert (select expires_at <= acquired_at + interval '91 days' from research_private.survey_contacts where idempotency_hash=repeat('f',63)||'0');
+ select * into w from public.research_withdraw('response',repeat('d',64),repeat('9',64)); assert w.code='revoked' and w.email_notified;
+ begin perform public.research_submit_response('giocatori','padel-players-v5','{"sport":["padel"]}',null,null,repeat('0',64),repeat('b',64),repeat('c',64),'18_plus','padel-research-privacy-v5'); raise exception 'unknown privacy should be rejected'; exception when raise_exception then null; end;
 end $$;
 set local role anon;
 do $$ begin
