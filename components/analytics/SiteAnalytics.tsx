@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useReportWebVitals } from 'next/web-vitals';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  CONSENT_OPEN_EVENT, CONSENT_STORAGE_KEY, clarityProjectId, crossedScrollThresholds, gaMeasurementId, isPrivatePath,
+  CONSENT_OPEN_EVENT, CONSENT_STORAGE_KEY, clarityProjectId, classifyLink, crossedScrollThresholds, gaMeasurementId, isPrivatePath,
   privatePathOf, readConsent, saveConsent, trackersLoaded, sectionName, startAnalytics, stopAnalytics, trackEvent, trackPageView, type ConsentChoice,
 } from '@/lib/analytics';
 
@@ -22,7 +22,7 @@ function linkLocation(el: Element) {
   return sectionName(el.closest('section')) || 'page';
 }
 
-/** Click su CTA, menu ed email, raccolti con un solo listener: nessun componente da modificare. */
+/** Click su CTA, menu, email, WhatsApp e link interni, raccolti con un solo listener: nessun componente da modificare. */
 function onDocumentClick(event: MouseEvent) {
   const target = event.target instanceof Element ? event.target.closest('a, button, summary') : null;
   if (!target || target.closest('[data-analytics-ignore]')) return;
@@ -34,17 +34,26 @@ function onDocumentClick(event: MouseEvent) {
     trackEvent('menu_toggle', { menu_state: target.closest('details')?.open ? 'close' : 'open' });
     return;
   }
+  const link = classifyLink(href, window.location.origin);
   if (menu) {
-    trackEvent('menu_click', { menu_type: menu, link_text: text, link_url: href });
+    trackEvent('menu_click', { menu_type: menu, link_text: text, link_url: link.path ?? href });
     return;
   }
-  if (href.startsWith('mailto:')) {
+  if (link.kind === 'email') {
     trackEvent('contact_email_click', { cta_location: location });
     return;
   }
-  const isContactCta = /^(https:\/\/polpo-ai\.com)?\/contatti(\/?$|[?#])/.test(href) || href === '#contatti';
-  if (isContactCta || target.classList.contains('a-button') || target.classList.contains('a-header-contact')) {
-    trackEvent('cta_click', { cta_text: text, cta_url: href, cta_location: location });
+  if (link.kind === 'whatsapp') {
+    trackEvent('whatsapp_click', { cta_location: location });
+    return;
+  }
+  if (link.kind === 'contact' || target.classList.contains('a-button') || target.classList.contains('a-header-contact')) {
+    trackEvent('cta_click', { cta_text: text, cta_url: link.path ?? href, cta_location: location });
+    return;
+  }
+  // Navigazione tra le pagine: da dove (pagina e zona) a dove (solo percorso).
+  if (link.kind === 'internal' && link.path !== window.location.pathname) {
+    trackEvent('nav_click', { link_text: text, link_url: link.path, cta_location: location });
   }
 }
 

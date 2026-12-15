@@ -176,6 +176,30 @@ export function privatePathOf(href: string, origin: string): string | null {
   }
 }
 
+export type LinkKind = 'whatsapp' | 'email' | 'phone' | 'contact' | 'internal' | 'external' | 'other';
+
+/**
+ * Tipo di link e, solo per i link interni, il percorso senza query né frammento.
+ * Numeri, indirizzi e testi precompilati (wa.me, mailto:, tel:) non escono mai da qui.
+ */
+export function classifyLink(href: string, origin: string): { kind: LinkKind; path?: string } {
+  const raw = href.trim();
+  if (!raw || raw.startsWith('#') && raw !== '#contatti') return { kind: 'other' };
+  if (raw === '#contatti') return { kind: 'contact', path: '/contatti' };
+  try {
+    const url = new URL(raw, origin);
+    if (url.protocol === 'mailto:') return { kind: 'email' };
+    if (url.protocol === 'tel:') return { kind: 'phone' };
+    if (url.protocol === 'whatsapp:' || /^(wa\.me|(api|web)\.whatsapp\.com)$/.test(url.hostname)) return { kind: 'whatsapp' };
+    if (!/^https?:$/.test(url.protocol)) return { kind: 'other' };
+    if (url.origin !== origin && url.hostname !== 'polpo-ai.com' && url.hostname !== 'www.polpo-ai.com') return { kind: 'external' };
+    const path = url.pathname.replace(/\/+$/, '') || '/';
+    return { kind: path === '/contatti' ? 'contact' : 'internal', path };
+  } catch {
+    return { kind: 'other' };
+  }
+}
+
 const TRACKER_COOKIES = /^(_ga(_.*)?|_gid|_gat.*|_clck|_clsk|CLID|ANONCHK|MR|MUID|SM)$/;
 
 /** Revoca: aggiorna i consensi dei tag già caricati e cancella i loro cookie di primo livello. */
