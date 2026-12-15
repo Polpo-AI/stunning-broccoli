@@ -200,14 +200,14 @@ export async function withdrawResearch(request: Request, config: ResearchConfig,
   if (!validObject(body, ['purpose', 'code']) || !['response', 'contact'].includes(String(body.purpose)) || typeof body.code !== 'string' || !UUID.test(body.code)) return reply(422, { code: 'invalid_fields' });
   const subjectHash = hash(config.hmacKey, `${body.purpose}:${body.code.toLowerCase()}`);
   try {
-    const result = await store.rpc<{ code: string }>('research_withdraw', {
+    const result = await store.rpc<{ code: string; email_notified?: boolean }>('research_withdraw', {
       p_purpose: body.purpose, p_subject_hash: subjectHash, p_ip_hash: ipHash(request, config, 'withdrawal'),
     });
     if (result.code === 'rate_limited') return reply(429, { code: 'rate_limited' }, { 'Retry-After': '900' });
     if (result.code !== 'revoked') throw new Error('storage');
-    // Responses may also sit in the team mailbox. The reference comes from the code, not from the deleted row, so it runs
-    // after the rate-limited RPC; if the email fails the participant retries with the same code (the RPC is idempotent).
-    if (body.purpose === 'response' && mail?.config.enabled && !(await mail.send(mail.config, researchMailReference(config.hmacKey, subjectHash)))) throw new Error('mail');
+    // Only codes with v3 consent evidence had their answers emailed: random codes never reach the mailbox. The reference
+    // comes from the code, not from the deleted row; if the email fails the participant retries (the evidence stays).
+    if (body.purpose === 'response' && result.email_notified === true && mail?.config.enabled && !(await mail.send(mail.config, researchMailReference(config.hmacKey, subjectHash)))) throw new Error('mail');
     return reply(200, { status: 'revoked' });
   } catch { return reply(503, { code: 'storage_unavailable' }); }
 }

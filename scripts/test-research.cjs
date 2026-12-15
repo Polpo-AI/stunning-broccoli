@@ -560,7 +560,7 @@ test('response withdrawal asks the team to delete the matching email after the r
   await service.response(request('', playerBody()));
   assert.match(reference, /^[0-9a-f]{16}$/);
   const order = [];
-  const store = { rpc: async () => { order.push('rpc'); return { code: 'revoked' }; } };
+  const store = { rpc: async () => { order.push('rpc'); return { code: 'revoked', email_notified: true }; } };
   const mail = { config: { enabled: true, resendKey: 'x', from: 'a@b.it', to: 'info@polpo-ai.com' }, send: async (_c, ref) => { order.push(['mail', ref]); return true; } };
   assert.equal((await intake.withdrawResearch(request('', { purpose: 'response', code: idempotencyKey().toUpperCase() }), cfg, store, mail)).status, 200);
   assert.deepEqual(order, ['rpc', ['mail', reference]]);
@@ -574,6 +574,9 @@ test('response withdrawal asks the team to delete the matching email after the r
   order.length = 0;
   assert.equal((await intake.withdrawResearch(request('', { purpose: 'response', code: idempotencyKey() }), cfg, { rpc: async () => ({ code: 'rate_limited' }) }, mail)).status, 429);
   assert.deepEqual(order, []);
+  // Unknown or pre-v3 codes: same public reply, no email.
+  assert.equal((await intake.withdrawResearch(request('', { purpose: 'response', code: idempotencyKey() }), cfg, { rpc: async () => { order.push('rpc'); return { code: 'revoked', email_notified: false }; } }, mail)).status, 200);
+  assert.deepEqual(order, ['rpc']);
   assert.equal((await intake.withdrawResearch(request('', { purpose: 'response', code: idempotencyKey() }), cfg, store, { ...failing, config: { ...mail.config, enabled: false } })).status, 200);
   const calls = [];
   assert.equal(await notify.sendResearchWithdrawalNotice({ ...mail.config, resendKey: 're_synthetic_key_123' }, reference, async (url, init) => { calls.push(JSON.parse(init.body)); return new Response('{}'); }), true);

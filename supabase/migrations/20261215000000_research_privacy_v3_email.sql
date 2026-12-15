@@ -116,3 +116,27 @@ revoke all on function public.research_submit_response(text,text,jsonb,jsonb,tex
 revoke all on function public.research_submit_contact(text,text,text,boolean,boolean,text,text,text,text,text) from public,anon,authenticated;
 grant execute on function public.research_submit_response(text,text,jsonb,jsonb,text,text,text,text,text,text) to service_role;
 grant execute on function public.research_submit_contact(text,text,text,boolean,boolean,text,text,text,text,text) to service_role;
+
+-- Revoca: `email_notified` dice al server se per quel codice esiste una prova di consenso v3 (cioè una risposta
+-- notificata per email). Solo allora parte l'avviso di cancellazione; la risposta pubblica resta sempre 'revoked'.
+-- Il tipo di ritorno cambia: drop + create nella stessa transazione. Il codice v2 legge solo `code` e continua a funzionare.
+drop function public.research_withdraw(text,text,text);
+create function public.research_withdraw(p_purpose text,p_subject_hash text,p_ip_hash text)
+returns table(code text, email_notified boolean) language plpgsql security invoker set search_path=pg_catalog,research_private as $$
+declare
+  v_notified boolean;
+begin
+  if p_purpose is null or p_purpose not in ('response','contact') or p_subject_hash is null or p_subject_hash !~ '^[0-9a-f]{64}$' then raise exception 'invalid_receipt'; end if;
+  if not research_private.take_rate_slot('withdrawal', p_ip_hash, 10) then return query select 'rate_limited'::text, false; return; end if;
+  -- Serialize revoke against the same receipt's submission, including retries.
+  perform pg_advisory_xact_lock(hashtextextended(p_subject_hash,0));
+  v_notified := p_purpose = 'response' and exists(
+    select 1 from research_private.consent_evidence
+    where purpose='response' and subject_hash=p_subject_hash and privacy_version='padel-research-privacy-v3');
+  update research_private.consent_evidence set withdrawn_at=coalesce(withdrawn_at,now()) where purpose=p_purpose and subject_hash=p_subject_hash;
+  if p_purpose='response' then delete from research_private.survey_responses where idempotency_hash=p_subject_hash;
+  else delete from research_private.survey_contacts where idempotency_hash=p_subject_hash; end if;
+  return query select 'revoked'::text, v_notified;
+end; $$;
+revoke all on function public.research_withdraw(text,text,text) from public,anon,authenticated;
+grant execute on function public.research_withdraw(text,text,text) to service_role;
