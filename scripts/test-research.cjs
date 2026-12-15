@@ -585,3 +585,14 @@ test('response withdrawal asks the team to delete the matching email after the r
   assert.equal(await notify.sendResearchWithdrawalNotice({ ...mail.config, resendKey: 're_synthetic_key_123' }, reference, async (url, init) => { calls.push(JSON.parse(init.body)); return new Response('{}'); }), true);
   assert.ok(calls[0].subject.includes(reference) && calls[0].text.includes(reference));
 });
+test('HTML notification is a table with escaped participant text and is sent alongside the text body', async () => {
+  const n = { reference: 'fedcba9876543210', audience: 'giocatori', surveyVersion: 'padel-players-v5', answers: { ...validPlayerAnswers(), difficulties: ['other'] }, texts: { difficultiesOther: '<script>x</script> & "q"' }, detail: null, privacyVersion: 'padel-research-privacy-v3', acquiredAt: new Date('2026-12-15T10:00:00Z') };
+  const html = notify.researchNotificationHtml(n);
+  assert.match(html, /<table/);
+  assert.ok(!html.includes('<script>'));
+  assert.ok(html.includes('&lt;script&gt;x&lt;/script&gt; &amp; &quot;q&quot;'));
+  assert.equal((html.match(/<tr/g) || []).length, q.questions('giocatori', n.answers).length);
+  const calls = [];
+  await notify.sendResearchNotification({ enabled: true, resendKey: 're_synthetic_key_123', from: 'a@b.it', to: 'info@polpo-ai.com' }, n, async () => true, async (_u, init) => { calls.push(JSON.parse(init.body)); return new Response('{}'); });
+  assert.ok(calls[0].html.includes('<table') && calls[0].text.includes('Altro (testo)'));
+});
