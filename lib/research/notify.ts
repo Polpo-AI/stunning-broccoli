@@ -92,7 +92,13 @@ export async function sendResearchWithdrawalNotice(config: ResearchMailConfig, r
 }
 
 /** Best-effort delivery: a failure never touches the saved response and never logs its content. */
-export async function sendResearchNotification(config: ResearchMailConfig, n: ResearchNotification, fetcher: typeof fetch = fetch): Promise<boolean> {
+export const RESEARCH_NOTIFY_DAILY_CAP = 40;
+/**
+ * `allowed` checks the global daily cap in the database (research_notification_allowed): an automated sender cannot
+ * flood the mailbox or the Resend quota shared with /contatti. Over the cap, or if the check fails, nothing is sent.
+ */
+export async function sendResearchNotification(config: ResearchMailConfig, n: ResearchNotification, allowed: () => Promise<boolean>, fetcher: typeof fetch = fetch): Promise<boolean> {
   if (!config.enabled) return false;
+  try { if (!(await allowed())) { console.warn('research_notification_capped'); return false; } } catch { console.warn('research_notification_cap_unavailable'); return false; }
   return deliver(config, `polpo-research-${n.reference}`, `Survey ${n.audience} · nuova risposta · ${n.reference}`, researchNotificationText(n), fetcher);
 }

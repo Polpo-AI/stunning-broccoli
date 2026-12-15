@@ -545,13 +545,16 @@ test('notification goes to info@ through Resend with an idempotency key and fail
   assert.equal(config.to, 'info@polpo-ai.com');
   const n = { reference: '0123456789abcdef', audience: 'giocatori', surveyVersion: 'padel-players-v5', answers: validPlayerAnswers(), texts: null, detail: null, privacyVersion: 'padel-research-privacy-v3', acquiredAt: new Date() };
   const calls = [];
-  assert.equal(await notify.sendResearchNotification(config, n, async (url, init) => { calls.push({ url, init }); return new Response('{}', { status: 200 }); }), true);
+  assert.equal(await notify.sendResearchNotification(config, n, async () => true, async (url, init) => { calls.push({ url, init }); return new Response('{}', { status: 200 }); }), true);
   assert.equal(calls[0].url, 'https://api.resend.com/emails');
   assert.equal(calls[0].init.headers['Idempotency-Key'], 'polpo-research-0123456789abcdef');
   assert.deepEqual(JSON.parse(calls[0].init.body).to, ['info@polpo-ai.com']);
-  assert.equal(await notify.sendResearchNotification(config, n, async () => new Response('{}', { status: 500 })), false);
-  assert.equal(await notify.sendResearchNotification(config, n, async () => { throw Error('network'); }), false);
-  assert.equal(await notify.sendResearchNotification({ ...config, enabled: false }, n, async () => { throw Error('unexpected'); }), false);
+  assert.equal(await notify.sendResearchNotification(config, n, async () => true, async () => new Response('{}', { status: 500 })), false);
+  assert.equal(await notify.sendResearchNotification(config, n, async () => true, async () => { throw Error('network'); }), false);
+  // Global cap: over the limit, or if the check fails, no email.
+  assert.equal(await notify.sendResearchNotification(config, n, async () => false, async () => { throw Error('unexpected'); }), false);
+  assert.equal(await notify.sendResearchNotification(config, n, async () => { throw Error('db'); }, async () => { throw Error('unexpected'); }), false);
+  assert.equal(await notify.sendResearchNotification({ ...config, enabled: false }, n, async () => true, async () => { throw Error('unexpected'); }), false);
 });
 test('response withdrawal asks the team to delete the matching email after the rate-limited RPC', async () => {
   const cfg = fakeConfig;

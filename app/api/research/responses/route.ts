@@ -9,5 +9,7 @@ export async function POST(request: Request) {
   const config = readResearchConfig();
   const mail = readResearchMailConfig();
   // The email leaves after the 202 reply, so the participant never waits on Resend.
-  return createResearchIntake(config, new ResearchStoreClient(config), notification => after(() => sendResearchNotification(mail, notification).then(() => undefined))).response(request);
+  const store = new ResearchStoreClient(config);
+  const allowed = () => store.rpc<boolean>('research_notification_allowed', {}).then(value => value === true);
+  return createResearchIntake(config, store, notification => after(() => sendResearchNotification(mail, notification, allowed).then(() => undefined))).response(request);
 }
