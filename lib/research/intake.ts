@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto';
 import { isIP } from 'node:net';
 import { ageBandOf, surveyVersion, validAnswerSet, type Answers, type Audience, type Texts } from './questions';
 import { RESEARCH_PRIVACY_VERSION, type ResearchConfig } from './server-config';
+import { researchMailReference, type ResearchMailConfig, type ResearchNotifier } from './notify';
 
 type Receipt = { code: 'accepted' | 'duplicate' | 'conflict' | 'rate_limited'; response_id?: string };
 type ContactReceipt = { code: 'accepted' | 'duplicate' | 'conflict' | 'rate_limited'; contact_id?: string };
@@ -54,7 +55,7 @@ function validObject(value: unknown, keys: string[], required: string[] = keys):
     Object.keys(value).every(key => keys.includes(key)) && required.every(key => Object.hasOwn(value, key));
 }
 
-export function createResearchIntake(config: ResearchConfig, store: ResearchStore) {
+export function createResearchIntake(config: ResearchConfig, store: ResearchStore, notify?: ResearchNotifier) {
   return {
     async response(request: Request) {
       if (!config.enabled) return reply(503, { code: 'not_available', message: 'La raccolta non è disponibile.' });
@@ -97,6 +98,10 @@ export function createResearchIntake(config: ResearchConfig, store: ResearchStor
         if (saved.code === 'rate_limited') return reply(429, { code: 'rate_limited', message: 'Hai effettuato diversi tentativi. Riprova più tardi.' }, { 'Retry-After': '900' });
         if (saved.code === 'conflict') return reply(409, { code: 'idempotency_conflict', message: 'La risposta è cambiata. Riprova l’invio.' });
         if (!['accepted', 'duplicate'].includes(saved.code) || !saved.response_id) throw new Error('storage');
+        if (saved.code === 'accepted' && notify) {
+          // Only new responses: a duplicate retry has already been notified. Delivery never changes the reply.
+          try { notify({ reference: researchMailReference(config.hmacKey, record.idempotency_hash), audience: record.audience, surveyVersion: version, answers: record.answers, texts, detail, privacyVersion: RESEARCH_PRIVACY_VERSION, acquiredAt: new Date() }); } catch {}
+        }
         return reply(202, { status: 'saved', receipt: saved.response_id, duplicate: saved.code === 'duplicate' });
       } catch { return reply(503, { code: 'storage_unavailable', message: 'Non possiamo confermare il salvataggio. Le risposte sono ancora disponibili: riprova.' }, { 'Retry-After': '30' }); }
     },
@@ -186,18 +191,23 @@ export class ResearchStoreClient implements ResearchStore {
 }
 
 
-export async function withdrawResearch(request: Request, config: ResearchConfig, store: Pick<ResearchStoreClient, 'rpc'>) {
+type WithdrawalMail = { config: ResearchMailConfig; send: (config: ResearchMailConfig, reference: string) => Promise<boolean> };
+export async function withdrawResearch(request: Request, config: ResearchConfig, store: Pick<ResearchStoreClient, 'rpc'>, mail?: WithdrawalMail) {
   if (!config.databaseKey || !config.hmacKey) return reply(503, { code: 'not_available' });
   if (!allowedOrigin(request, config)) return reply(403, { code: 'origin_not_allowed' });
   let body: unknown;
   try { body = await readJson(request, 2048); } catch { return reply(400, { code: 'invalid_request' }); }
   if (!validObject(body, ['purpose', 'code']) || !['response', 'contact'].includes(String(body.purpose)) || typeof body.code !== 'string' || !UUID.test(body.code)) return reply(422, { code: 'invalid_fields' });
+  const subjectHash = hash(config.hmacKey, `${body.purpose}:${body.code.toLowerCase()}`);
   try {
-    const result = await store.rpc<{ code: string }>('research_withdraw', {
-      p_purpose: body.purpose, p_subject_hash: hash(config.hmacKey, `${body.purpose}:${body.code.toLowerCase()}`), p_ip_hash: ipHash(request, config, 'withdrawal'),
+    const result = await store.rpc<{ code: string; email_notified?: boolean }>('research_withdraw', {
+      p_purpose: body.purpose, p_subject_hash: subjectHash, p_ip_hash: ipHash(request, config, 'withdrawal'),
     });
     if (result.code === 'rate_limited') return reply(429, { code: 'rate_limited' }, { 'Retry-After': '900' });
     if (result.code !== 'revoked') throw new Error('storage');
+    // Only codes with v3 consent evidence had their answers emailed: random codes never reach the mailbox. The reference
+    // comes from the code, not from the deleted row; if the email fails the participant retries (the evidence stays).
+    if (body.purpose === 'response' && result.email_notified === true && mail?.config.enabled && !(await mail.send(mail.config, researchMailReference(config.hmacKey, subjectHash)))) throw new Error('mail');
     return reply(200, { status: 'revoked' });
   } catch { return reply(503, { code: 'storage_unavailable' }); }
 }

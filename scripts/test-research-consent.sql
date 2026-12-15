@@ -2,7 +2,7 @@
 begin;
 set local role service_role;
 do $$
-declare r record;
+declare r record; w record;
 begin
  select * into r from public.research_submit_response('giocatori','padel-surveys-v2','{"synthetic":["test"]}',null,repeat('a',64),repeat('b',64),repeat('c',64),'14_17','padel-research-privacy-v1');
  assert r.code='accepted';
@@ -43,6 +43,14 @@ begin
  select 'giocatori','padel-players-v5','{"sport":["padel"]}','{"zone":"Prati"}',lpad(i::text,64,'7'),repeat('b',64) from generate_series(1,5) i;
  assert not exists(select 1 from research_private.response_distribution where answer_value='Prati');
  assert exists(select 1 from research_private.response_distribution where survey_version='padel-players-v5' and question_id='sport');
+-- v3 informativa (email al team): v2 e v3 accettate in transizione, valori ignoti respinti.
+ select * into r from public.research_submit_response('giocatori','padel-players-v5','{"sport":["padel"]}',null,null,repeat('8',64),repeat('b',64),repeat('9',64),'18_plus','padel-research-privacy-v3'); assert r.code='accepted';
+ assert (select privacy_version='padel-research-privacy-v3' from research_private.consent_evidence where purpose='response' and subject_hash=repeat('8',64));
+ select * into r from public.research_submit_contact(null,'+393331234568',null,true,false,'padel-research-privacy-v3',repeat('9',64),repeat('f',64),repeat('c',64),'18_plus'); assert r.code='accepted';
+ assert public.research_notification_allowed();
+ select * into w from public.research_withdraw('response',repeat('8',64),repeat('9',64)); assert w.code='revoked' and w.email_notified;
+ select * into w from public.research_withdraw('response',repeat('a',64),repeat('9',64)); assert w.code='revoked' and not w.email_notified;
+ begin perform public.research_submit_response('giocatori','padel-players-v5','{"sport":["padel"]}',null,null,repeat('0',64),repeat('b',64),repeat('c',64),'18_plus','padel-research-privacy-v4'); raise exception 'unknown privacy should be rejected'; exception when raise_exception then null; end;
 end $$;
 set local role anon;
 do $$ begin
