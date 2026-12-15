@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto';
 import { isIP } from 'node:net';
 import { ageBandOf, surveyVersion, validAnswerSet, type Answers, type Audience, type Texts } from './questions';
 import { RESEARCH_PRIVACY_VERSION, type ResearchConfig } from './server-config';
+import type { ResearchNotifier } from './notify';
 
 type Receipt = { code: 'accepted' | 'duplicate' | 'conflict' | 'rate_limited'; response_id?: string };
 type ContactReceipt = { code: 'accepted' | 'duplicate' | 'conflict' | 'rate_limited'; contact_id?: string };
@@ -54,7 +55,7 @@ function validObject(value: unknown, keys: string[], required: string[] = keys):
     Object.keys(value).every(key => keys.includes(key)) && required.every(key => Object.hasOwn(value, key));
 }
 
-export function createResearchIntake(config: ResearchConfig, store: ResearchStore) {
+export function createResearchIntake(config: ResearchConfig, store: ResearchStore, notify?: ResearchNotifier) {
   return {
     async response(request: Request) {
       if (!config.enabled) return reply(503, { code: 'not_available', message: 'La raccolta non è disponibile.' });
@@ -97,6 +98,10 @@ export function createResearchIntake(config: ResearchConfig, store: ResearchStor
         if (saved.code === 'rate_limited') return reply(429, { code: 'rate_limited', message: 'Hai effettuato diversi tentativi. Riprova più tardi.' }, { 'Retry-After': '900' });
         if (saved.code === 'conflict') return reply(409, { code: 'idempotency_conflict', message: 'La risposta è cambiata. Riprova l’invio.' });
         if (!['accepted', 'duplicate'].includes(saved.code) || !saved.response_id) throw new Error('storage');
+        if (saved.code === 'accepted' && notify) {
+          // Only new responses: a duplicate retry has already been notified. Delivery never changes the reply.
+          try { notify({ responseId: saved.response_id, audience: record.audience, surveyVersion: version, answers: record.answers, texts, detail, privacyVersion: RESEARCH_PRIVACY_VERSION, acquiredAt: new Date() }); } catch {}
+        }
         return reply(202, { status: 'saved', receipt: saved.response_id, duplicate: saved.code === 'duplicate' });
       } catch { return reply(503, { code: 'storage_unavailable', message: 'Non possiamo confermare il salvataggio. Le risposte sono ancora disponibili: riprova.' }, { 'Retry-After': '30' }); }
     },
