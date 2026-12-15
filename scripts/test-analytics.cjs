@@ -96,3 +96,16 @@ test('gli eventi dopo un cambio di percorso portano il contesto della pagina cor
   assert.deepEqual(calls.at(-1),['event','cta_click',{cta_text:'Invia',page_location:'https://polpo-ai.com/contatti',page_referrer:'https://polpo-ai.com/'}]);
   delete global.window;delete global.document;
 });
+test('link classificati senza numeri, indirizzi o query',()=>{
+  const o='https://polpo-ai.com';
+  assert.deepEqual(a.classifyLink('https://wa.me/393762031767?text=Ciao',o),{kind:'whatsapp'});
+  assert.deepEqual(a.classifyLink('https://api.whatsapp.com/send?phone=39333',o),{kind:'whatsapp'});
+  assert.deepEqual(a.classifyLink('mailto:info@polpo-ai.com',o),{kind:'email'});
+  assert.deepEqual(a.classifyLink('tel:+393331234567',o),{kind:'phone'});
+  assert.deepEqual(a.classifyLink('/contatti?x=1',o),{kind:'contact',path:'/contatti'});
+  assert.deepEqual(a.classifyLink('#contatti',o),{kind:'contact',path:'/contatti'});
+  assert.deepEqual(a.classifyLink('/chatbot-whatsapp-prenotazioni-ristoranti/?utm_source=mario#faq',o),{kind:'internal',path:'/chatbot-whatsapp-prenotazioni-ristoranti'});
+  assert.deepEqual(a.classifyLink('https://www.polpo-ai.com/settori',o),{kind:'internal',path:'/settori'});
+  assert.deepEqual(a.classifyLink('https://example.com/a?b=c',o),{kind:'external'});
+  for(const h of ['','#faq','javascript:alert(1)','http://[bad'])assert.equal(a.classifyLink(h,o).kind,'other',h);
+});
