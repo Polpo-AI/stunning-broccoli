@@ -50,6 +50,7 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
   const [submissionKey, setSubmissionKey] = useState('');
   const [contactKey, setContactKey] = useState('');
   const title = useRef<HTMLHeadingElement>(null);
+  const recall = useRef<HTMLDivElement>(null);
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clearAdvance = () => {
     if (advanceTimer.current !== null) clearTimeout(advanceTimer.current);
@@ -81,7 +82,9 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
       if (heading && window.matchMedia('(max-width: 700px)').matches) {
         // Align the actual question, not the container above its progress bar.
         // A fixed offset leaves room for the site header while showing answers immediately.
-        const headingTop = window.scrollY + heading.getBoundingClientRect().top;
+        // When question 9 recalls the previous answers, show that block first.
+        const target = recall.current ?? heading;
+        const headingTop = window.scrollY + target.getBoundingClientRect().top;
         const header = document.querySelector<HTMLElement>('header');
         const headerHeight = header?.getBoundingClientRect().height ?? 0;
         const offset = Math.min(headerHeight, 76) + 12;
@@ -183,8 +186,8 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
             </div>}
             {progress?.label && <div className="research-progress-label"><span>Domanda {question.number.replace(/^0/, '')} di 9</span><span>{Math.round(step / total * 100)}% del percorso</span></div>}
             {progress && <progress value={progress.value} max={progress.max} aria-label="Avanzamento del questionario" />}
-            {question.recall && question.recall.length > 0 && <div className="research-recall"><p>In riferimento a:</p><ul>{question.recall.map(item => <li key={item}>{item}</li>)}</ul><p>della domanda precedente.</p></div>}
-            <h1 ref={title} tabIndex={-1}>{question.title}</h1><p className="research-hint" id="question-hint">{question.hint}</p>
+            {question.recall && question.recall.length > 0 && <div ref={recall} id="question-recall" className="research-recall"><p>In riferimento a:</p><ul>{question.recall.map(item => <li key={item}>{item}</li>)}</ul><p>della domanda precedente.</p></div>}
+            <h1 ref={title} tabIndex={-1} aria-describedby={question.recall?.length ? 'question-recall' : undefined}>{question.title}</h1><p className="research-hint" id="question-hint">{question.hint}</p>
             <form onSubmit={event => { event.preventDefault(); next(); }} aria-describedby="question-hint">
               {question.fields.map(field => <Choices club={!isPlayer} groupTitle={question.title} key={field.id} field={field} values={answers[field.id] ?? []} onChange={values => choose(field, values)} text={texts[otherTextId(field.id)] ?? ''} onText={value => setText(otherTextId(field.id), value)} />)}
               {question.texts?.map(text => <label key={text.id} className="research-detail">{text.label} <span>(facoltativo, massimo {text.max} caratteri)</span><input type="text" maxLength={text.max} value={texts[text.id] ?? ''} onChange={event => setText(text.id, event.target.value)} placeholder={text.placeholder} /></label>)}

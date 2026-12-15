@@ -498,4 +498,7 @@ test('club question 9 recalls the problems chosen at question 8', () => {
   const survey = fs.readFileSync('components/research/Survey.tsx', 'utf8');
   assert.match(survey, /In riferimento a:/);
   assert.match(survey, /della domanda precedente\./);
+  // The recall is read with the title (focus lands on the h1) and is the scroll target on mobile.
+  assert.match(survey, /aria-describedby=\{question\.recall\?\.length \? 'question-recall' : undefined\}/);
+  assert.match(survey, /const target = recall\.current \?\? heading;/);
 });
