@@ -1,0 +1,217 @@
+/* Survey circoli: stile dei mockup di Gianluca (Team Hub, 16/12/2026).
+   Si appoggia ad Aurora (sfondo con il campo di notte) e vale solo con .research--club,
+   che Survey mette solo sulla survey dei circoli. */
+
+/* Il menu del sito lascia il posto all'header della survey */
+body:has(.research--club) .a-header { display: none; }
+
+.research--aurora.research--club {
+  --club-cyan: #74e4ee;
+  --club-violet: #c3b1ff;
+  --club-card: rgb(17 26 51 / .92);
+  --club-line: #2c3a5c;
+  --club-option: #1a2442;
+  padding: 0 24px 56px;
+}
+
+/* Velo più scuro sopra la foto: il testo resta leggibile come nel mockup */
+.research--aurora.research--club::after {
+  background:
+    radial-gradient(70% 60% at 95% 0%, rgb(76 45 130 / .45), transparent 70%),
+    linear-gradient(180deg, rgb(7 11 29 / .82), rgb(7 11 29 / .7) 45%, rgb(7 11 29 / .86));
+}
+
+.research--club .research-shell { max-width: 1180px; }
+
+/* ── Header ─────────────────────────────────────────────────────────────────────────────── */
+.research--club .club-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 26px 0 24px;
+  border-bottom: 1px solid #ffffff1a;
+}
+.research--club .club-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #fff;
+  font: 700 26px/1 var(--font-jakarta), sans-serif;
+  letter-spacing: -.01em;
+  text-decoration: none;
+  min-height: 44px;
+}
+.research--club .club-logo svg { width: 38px; height: 38px; color: #9fb8ff; stroke-width: 1.5; }
+.research--club .club-meta { display: flex; align-items: center; gap: 0; margin: 0; color: #c6d0e4; font-size: 15px; }
+.research--club .club-time { display: inline-flex; align-items: center; gap: 8px; }
+.research--club .club-time svg { color: var(--club-cyan); }
+.research--club .club-voluntary { margin-left: 18px; padding-left: 18px; border-left: 1px solid #ffffff2a; }
+
+/* ── Colonne: titolo e privacy a sinistra, card a destra ─────────────────────────────────── */
+.research--club .club-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  grid-template-areas: "intro panel";
+  column-gap: 72px;
+  row-gap: 40px;
+  align-items: center;
+  padding-top: 60px;
+}
+.research--club .club-layout.is-first { grid-template-areas: "intro panel" "privacy panel"; grid-template-rows: auto 1fr; align-items: start; }
+.research--club .club-intro { grid-area: intro; }
+.research--club .research-panel { grid-area: panel; }
+.research--club .club-privacy { grid-area: privacy; align-self: end; }
+.research--club .club-layout.is-first .club-intro { padding-top: 24px; }
+
+.research--club .club-eyebrow { margin: 0 0 22px; color: var(--club-cyan); font-size: 13px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; }
+.research--club .club-title { margin: 0 0 30px; color: #fff; font: 700 clamp(36px, 4vw, 52px)/1.22 var(--font-jakarta), sans-serif; letter-spacing: -.025em; }
+.research--club .club-title span { display: block; color: var(--club-violet); }
+.research--club .club-lead { max-width: 470px; margin: 0; color: #c2cbe0; font-size: 20px; line-height: 1.6; }
+.research--club .club-lead-mobile { display: none; }
+
+.research--club .club-privacy {
+  max-width: 470px;
+  padding: 28px 30px 26px;
+  border: 1px solid var(--club-line);
+  border-radius: 24px;
+  background: rgb(15 24 47 / .88);
+  color: #c2cbe0;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.research--club .club-privacy-title { display: flex; align-items: center; gap: 14px; margin: 0 0 18px; color: #fff; font: 700 20px/1.3 var(--font-jakarta), sans-serif; }
+.research--club .club-privacy-title svg { color: var(--club-cyan); flex-shrink: 0; }
+.research--club .club-privacy p { margin: 0 0 6px; }
+.research--club .club-privacy a { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; margin-top: 22px; color: var(--club-cyan); font-weight: 600; text-decoration: none; }
+.research--club .club-privacy a svg { width: 18px; height: 18px; stroke-width: 2; }
+
+/* ── Card della domanda ──────────────────────────────────────────────────────────────────── */
+.research--aurora.research--club .research-panel {
+  padding: 46px 46px 36px;
+  border: 1px solid var(--club-line);
+  border-radius: 32px;
+  background: var(--club-card);
+  box-shadow: 0 30px 80px rgb(3 5 16 / .45);
+}
+.research--aurora.research--club .research-panel::after { display: none; }
+
+.research--club .research-progress-label { color: var(--club-cyan); font-size: 17px; font-weight: 600; letter-spacing: 0; }
+.research--aurora.research--club .research-progress-label > span:last-child { color: #aebbd4; font-size: 14px; font-weight: 500; }
+.research--aurora.research--club progress { height: 5px; margin: 18px 0 44px; background: #2f3b57; box-shadow: none; }
+.research--aurora.research--club progress::-webkit-progress-bar { background: #2f3b57; }
+.research--aurora.research--club progress::-webkit-progress-value { background: var(--club-cyan); box-shadow: 0 0 10px rgb(116 228 238 / .45); }
+.research--aurora.research--club progress::-moz-progress-bar { background: var(--club-cyan); }
+
+.research--aurora.research--club .research-panel h1 { margin: 0 0 12px; color: #fff; font: 700 clamp(28px, 2.7vw, 38px)/1.2 var(--font-jakarta), sans-serif; letter-spacing: -.02em; }
+.research--club .research-hint { margin: 0 0 20px; color: #b4bfd6; font-size: 17px; }
+.research--club .research-hint:empty { display: none; }
+.research--club .research-field { margin: 30px 0 0; }
+.research--club .research-field legend:not(.sr-only) { margin-bottom: 12px; font-size: 16px; }
+.research--club .research-options { gap: 18px; }
+.research--club .research-selection { font-size: 14px; color: #aebbd4; }
+
+/* Opzioni piatte, bordo ciano quando scelte */
+.research--aurora.research--club .research-option {
+  gap: 18px;
+  min-height: 72px;
+  padding: 16px 24px;
+  border: 1px solid var(--club-line);
+  border-radius: 14px;
+  background: var(--club-option);
+  box-shadow: none;
+  color: #eef2fb;
+  font-size: 18px;
+  transform: none;
+}
+@media (hover: hover) {
+  .research--aurora.research--club .research-option:hover { border-color: rgb(116 228 238 / .55); background: #1d2948; box-shadow: none; transform: none; }
+}
+.research--aurora.research--club .research-option.is-selected {
+  border: 2px solid var(--club-cyan);
+  padding: 15px 23px;
+  background: #15364a;
+  box-shadow: 0 0 0 1px rgb(116 228 238 / .12);
+  font-weight: 600;
+}
+.research--aurora.research--club .research-option input { width: 24px; height: 24px; border: 1.6px solid #8b98b4; border-radius: 6px; background: transparent; box-shadow: none; }
+.research--aurora.research--club .research-option input[type=radio] { border-radius: 50%; }
+.research--aurora.research--club .research-option input:checked { border-color: var(--club-cyan); background: var(--club-cyan); box-shadow: none; }
+.research--aurora.research--club .research-option input[type=checkbox]:checked::after { border-color: #0b1a2e; }
+.research--club .club-sport-icon { flex-shrink: 0; color: #c9d3e6; }
+.research--club .research-option.is-selected .club-sport-icon { color: #e9fbff; }
+
+/* Scala dei campi (domanda 3): righe compatte, una per sport */
+.research--aurora.research--club .research-field:has(legend:not(.sr-only)) .research-options { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.research--aurora.research--club .research-field:has(legend:not(.sr-only)) .research-option { gap: 10px; min-height: 56px; padding: 12px; font-size: 16px; white-space: nowrap; }
+.research--aurora.research--club .research-field:has(legend:not(.sr-only)) .research-option.is-selected { padding: 11px; }
+.research--aurora.research--club .research-field:has(legend:not(.sr-only)) .research-option input { width: 20px; height: 20px; }
+
+/* ── Pulsanti: Indietro come testo, Continua ciano ───────────────────────────────────────── */
+.research--aurora.research--club .research-actions { margin-top: 34px; padding-top: 0; border-top: 0; }
+.research--aurora.research--club .research-secondary { gap: 14px; padding: 12px 4px; border: 0; background: none; box-shadow: none; color: #fff; font-size: 18px; font-weight: 600; }
+.research--aurora.research--club .research-secondary:hover { box-shadow: none; color: var(--club-cyan); }
+.research--aurora.research--club .research-primary {
+  gap: 30px;
+  min-height: 64px;
+  padding: 16px 32px;
+  border: 0;
+  border-radius: 16px;
+  background: linear-gradient(90deg, #9cf2f6, #63dcea);
+  box-shadow: 0 8px 30px rgb(99 220 234 / .25);
+  color: #0b1a33;
+  font-size: 18px;
+  font-weight: 700;
+}
+@media (hover: hover) {
+  .research--aurora.research--club .research-primary:not(:disabled):hover { background: linear-gradient(90deg, #b7f7fa, #7ae5f0); box-shadow: 0 10px 34px rgb(99 220 234 / .38); }
+}
+.research--club :is(.research-primary, .research-secondary) svg { width: 22px; height: 22px; stroke-width: 2; }
+
+/* Riepilogo, consenso e recapito dentro la stessa card */
+.research--club .research-panel > .research-eyebrow { margin-top: 0; color: var(--club-cyan); }
+.research--club .research-review h2 { font-size: 16px; }
+.research--club .research-review p { font-size: 14px; }
+.research--club .research-age-check { font-size: 15px; }
+.research--club > .research-shell > .research-privacy { max-width: 1180px; }
+
+/* ── Telefono: tutto in colonna, privacy sotto la card ───────────────────────────────────── */
+@media (max-width: 900px) {
+  .research--club .club-layout,
+  .research--club .club-layout.is-first { grid-template-columns: minmax(0, 1fr); grid-template-areas: "intro" "panel" "privacy"; grid-template-rows: none; row-gap: 28px; padding-top: 34px; }
+  .research--club .club-layout.is-first .club-intro { padding-top: 0; }
+  .research--club .club-privacy { max-width: none; align-self: auto; }
+}
+@media (max-width: 700px) {
+  .research--aurora.research--club { padding: 0 16px 32px; }
+  .research--club .club-top { padding: 18px 0; }
+  .research--club .club-logo { font-size: 22px; }
+  .research--club .club-logo svg { width: 32px; height: 32px; }
+  .research--club .club-meta { font-size: 13px; }
+  .research--club .club-voluntary { display: none; }
+  .research--club .club-eyebrow { font-size: 11px; margin-bottom: 16px; }
+  .research--club .club-title { font-size: clamp(24px, 6.6vw, 30px); margin-bottom: 18px; }
+  .research--club .club-lead { font-size: 16px; }
+  .research--club .club-lead-mobile { display: inline; }
+  .research--aurora.research--club .research-panel { padding: 26px 18px 24px; border-radius: 24px; }
+  .research--club .research-progress-label { font-size: 15px; }
+  .research--aurora.research--club progress { margin: 14px 0 30px; }
+  .research--aurora.research--club .research-panel h1 { font-size: clamp(25px, 7vw, 30px); }
+  .research--club .research-hint { font-size: 15px; }
+  .research--club .research-field { margin-top: 22px; }
+  .research--club .research-options { gap: 12px; }
+  .research--aurora.research--club .research-option { min-height: 58px; padding: 12px 16px; font-size: 16px; }
+  .research--aurora.research--club .research-option.is-selected { padding: 11px 15px; }
+  .research--aurora.research--club .research-field:has(legend:not(.sr-only)) .research-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .research--aurora.research--club .research-secondary { font-size: 16px; }
+  .research--aurora.research--club .research-primary { min-height: 56px; padding: 14px 24px; font-size: 16px; gap: 22px; }
+  .research--club .club-privacy { padding: 22px 20px; border-radius: 20px; font-size: 15px; }
+}
+
+/* Titolo a sinistra: resta in vista quando la card è lunga (domanda 9, riepilogo) */
+@media (min-width: 901px) {
+  .research--club .club-layout:not(.is-first) .club-intro { align-self: start; position: sticky; top: max(40px, calc(50vh - 220px)); }
+}
+.research--club .research-recall { margin: 0 0 22px; }
+.research--club .research-age-check { flex-wrap: nowrap; align-items: flex-start; max-width: none; }
+.research--club .research-age-check input { margin-top: 4px; }

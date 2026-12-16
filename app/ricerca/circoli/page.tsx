@@ -1,4 +1,5 @@
 import '../giocatori/aurora.css';
+import './club.css';
 import { notFound } from 'next/navigation';
 import Survey from '@/components/research/Survey';
 import { researchPublicEnabled } from '@/lib/research/availability';
