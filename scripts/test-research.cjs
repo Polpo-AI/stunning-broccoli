@@ -423,7 +423,10 @@ test('both surveys open on the first question; only clubs see the question count
   // No focus or scroll jump on page load when the page opens on a question.
   assert.match(survey, /skipFocus = useRef\(startScreen === 'questions'\)/);
   assert.doesNotMatch(survey, /Inizia la ricerca/);
-  assert.match(survey, /!isPlayer && step === 0 && <div className="research-welcome">/);
+  // Clubs: the mockup intro (title, lead, privacy box on question 1) replaces the old welcome block.
+  assert.doesNotMatch(survey, /!isPlayer && step === 0 && <div className="research-welcome">/);
+  assert.match(survey, /Solo un questionario\. <span>Nessuna proposta commerciale\.<\/span>/);
+  assert.match(survey, /firstQuestion && <aside className="club-privacy"[\s\S]*?\/ricerca\/informativa/);
   assert.match(survey, /if \(skipFocus\.current\) \{ skipFocus\.current = false; return; \}/);
   // The player welcome keeps the age notice, the privacy link and the flyer's discount wording (no promise), without the question count.
   const welcome = survey.slice(survey.indexOf('research-welcome'), survey.indexOf('research-progress-label'));
@@ -441,10 +444,21 @@ test('players see a bare progress bar only on the first 11 questions', () => {
   assert.deepEqual(q.progressFor('giocatori', 0, 12), { value: 0, max: 11, label: false });
   assert.deepEqual(q.progressFor('giocatori', 10, 12), { value: 10, max: 11, label: false });
   assert.equal(q.progressFor('giocatori', 11, 12), null);
-  assert.deepEqual(q.progressFor('circoli', 3, 7), { value: 3, max: 7, label: true });
+  assert.deepEqual(q.progressFor('circoli', 3, 7), { value: q.clubPercent(3, 7), max: 100, label: true });
   const survey = fs.readFileSync('components/research/Survey.tsx', 'utf8');
   assert.match(survey, /progressFor\(audience, step, total\)/);
   assert.match(survey, /\{progress\?\.label && <div className="research-progress-label">/);
+  assert.match(survey, /\{progress\.value\}% completato/);
+});
+
+test('club percentage grows faster at the start, never goes back as the step advances and stays below 100 before the review', () => {
+  for (const total of [6, 7, 8, 9, 10]) {
+    const values = Array.from({ length: total }, (_, step) => q.clubPercent(step, total));
+    for (let i = 1; i < values.length; i++) assert.ok(values[i] > values[i - 1], `${total}: ${values}`);
+    assert.ok(values[0] > 0 && values.at(-1) <= 98, `${total}: ${values}`);
+    // First steps worth more than last steps.
+    assert.ok(values[1] - values[0] > values.at(-1) - values.at(-2), `${total}: ${values}`);
+  }
 });
 
 

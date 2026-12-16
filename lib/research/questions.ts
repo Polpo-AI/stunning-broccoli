@@ -15,8 +15,17 @@ export const startScreen = (_audience: Audience): 'intro' | 'questions' => 'ques
 export const showsQuestionCount = (audience: Audience) => audience !== 'giocatori';
 /** Players see a bare progress bar (no number) on the first 11 questions only; clubs see count and percentage. */
 export const PLAYER_PROGRESS_STEPS = 11;
+/**
+ * Clubs: the bar and the percentage grow faster on the first questions and slower towards the end,
+ * so the start feels quick. It never reads 100% before the review; "Domanda X di 9" stays exact.
+ */
+export function clubPercent(step: number, total: number): number {
+  if (total <= 0) return 0;
+  const fraction = Math.min(Math.max((step + 1) / (total + 1), 0), 1);
+  return Math.min(98, Math.round(100 * (1 - Math.pow(1 - fraction, 1.7))));
+}
 export function progressFor(audience: Audience, step: number, total: number): { value: number; max: number; label: boolean } | null {
-  if (audience !== 'giocatori') return { value: step, max: total, label: true };
+  if (audience !== 'giocatori') return { value: clubPercent(step, total), max: 100, label: true };
   if (step >= PLAYER_PROGRESS_STEPS) return null;
   return { value: step, max: PLAYER_PROGRESS_STEPS, label: false };
 }
