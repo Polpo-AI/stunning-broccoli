@@ -103,8 +103,9 @@ export function createResearchIntake(config: ResearchConfig, store: ResearchStor
         if (saved.code === 'conflict') return reply(409, { code: 'idempotency_conflict', message: 'La risposta è cambiata. Riprova l’invio.' });
         if (!['accepted', 'duplicate'].includes(saved.code) || !saved.response_id) throw new Error('storage');
         // Codice invito: solo «compilato», fuori dalla risposta e dalla notifica. Se non si salva, la risposta resta valida.
+        // Solo per risposte nuove: un duplicato (stessa chiave) non può marcare altri codici (review Codex PR #71).
         const invite = inviteCode(body.inviteCode);
-        if (invite && store.invite) { try { await store.invite(invite); } catch {} }
+        if (saved.code === 'accepted' && invite && store.invite) { try { await store.invite(invite); } catch {} }
         if (saved.code === 'accepted' && notify) {
           // Only new responses: a duplicate retry has already been notified. Delivery never changes the reply.
           try { notify({ reference: researchMailReference(config.hmacKey, record.idempotency_hash), audience: record.audience, surveyVersion: version, answers: record.answers, texts, detail, privacyVersion: RESEARCH_PRIVACY_VERSION, acquiredAt: new Date() }); } catch {}

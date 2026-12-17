@@ -670,7 +670,13 @@ test('codice invito: formato, frammento del link e nessun legame con le risposte
   const player = { audience: 'giocatori', surveyVersion: q.surveyVersion('giocatori'), answers: validPlayerAnswers(), ageConfirmed: true, ageBand: '18_plus', consentAccepted: true, privacyVersion: 'padel-research-privacy-v5', idempotencyKey: idempotencyKey(), website: '' };
   assert.equal((await service.response(request('', { ...player, inviteCode: '7K2M9Q4XAB' }))).status, 422, 'solo i circoli hanno il codice');
   assert.equal(marked.length, 1);
-  // Se il «compilato» non si salva, la risposta resta salvata.
+  // Review Codex PR #71 (security P2): un duplicato con un altro codice non marca nulla.
+  const dupMarked = [];
+  const dupStore = { ...store, response: async () => ({ code: 'duplicate', response_id: '11111111-1111-4111-8111-111111111111' }), invite: async code => { dupMarked.push(code); } };
+  const dupService = intake.createResearchIntake(fakeConfig, dupStore);
+  for (const code of ['ABCDEFGHJK', 'BCDEFGHJKM']) assert.equal((await dupService.response(request('', { ...base, inviteCode: code }))).status, 202);
+  assert.deepEqual(dupMarked, []);
+    // Se il «compilato» non si salva, la risposta resta salvata.
   const failing = intake.createResearchIntake(fakeConfig, { ...store, invite: async () => { throw Error('down'); } });
   assert.equal((await failing.response(request('', { ...base, inviteCode: '7K2M9Q4XAB' }))).status, 202);
 });
