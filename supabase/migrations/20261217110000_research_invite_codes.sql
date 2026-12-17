@@ -161,7 +161,8 @@ grant execute on function public.research_notification_allowed() to service_role
 create table research_private.invite_completions (
   code text primary key check (code ~ '^[0-9A-HJKMNP-TV-Z]{10}$'),
   completed_on date not null default (now() at time zone 'Europe/Rome')::date,
-  expires_at timestamptz not null default now() + interval '12 months'
+  -- Scadenza a granularità di giorno (mezzanotte italiana dopo 12 mesi): nessun orario che si possa accostare alle risposte.
+  expires_at timestamptz not null default (((now() at time zone 'Europe/Rome')::date + interval '12 months 1 day') at time zone 'Europe/Rome')
 );
 alter table research_private.invite_completions enable row level security;
 revoke all on research_private.invite_completions from public, anon, authenticated;

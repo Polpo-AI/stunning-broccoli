@@ -64,7 +64,7 @@ begin
  assert public.research_mark_invite('7K2M9Q4XAB');
  assert not public.research_mark_invite('7K2M9Q4XAB');
  begin perform public.research_mark_invite('7k2m9q4xab'); raise exception 'lowercase invite should be rejected'; exception when raise_exception then if sqlerrm <> 'invalid_invite' then raise; end if; end;
- assert (select completed_on = (now() at time zone 'Europe/Rome')::date and expires_at <= now() + interval '12 months' from research_private.invite_completions where code='7K2M9Q4XAB');
+ assert (select completed_on = (now() at time zone 'Europe/Rome')::date and expires_at = ((completed_on + interval '12 months 1 day') at time zone 'Europe/Rome') and (expires_at at time zone 'Europe/Rome')::time = '00:00' from research_private.invite_completions where code='7K2M9Q4XAB');
  select * into r from public.research_submit_invite_contact('7K2M9Q4XAB',' Anna ','padel-research-privacy-v5',repeat('6',64),repeat('f',64),repeat('3',64),'18_plus'); assert r.code='accepted';
  assert (select email is null and phone is null and club_name is null and contact_name='Anna' and invite_code='7K2M9Q4XAB' and research_contact and not marketing_opt_in and expires_at <= acquired_at + interval '91 days' from research_private.survey_contacts where id=r.contact_id);
  assert exists(select 1 from research_private.consent_evidence where purpose='contact' and subject_hash=repeat('6',64) and privacy_version='padel-research-privacy-v5' and age_band='18_plus');

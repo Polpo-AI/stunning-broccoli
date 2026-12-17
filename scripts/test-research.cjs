@@ -723,6 +723,9 @@ test('migration codice invito: v5, tabella separata, RPC solo service_role, expo
   assert.match(sql, /values \(null, null, nullif\(trim\(p_contact_name\), ''\), p_code, true, false,/);
   assert.match(sql, /where \(c\.club_name is not null or c\.invite_code is not null\) and c\.research_contact and c\.expires_at > now\(\)/);
   assert.match(sql, /delete from research_private\.invite_completions where expires_at<=now\(\)/);
+  // Review Codex PR #71 (P1): la scadenza non deve conservare l'orario della compilazione.
+  assert.match(table, /expires_at timestamptz not null default \(\(\(now\(\) at time zone 'Europe\/Rome'\)::date \+ interval '12 months 1 day'\) at time zone 'Europe\/Rome'\)/);
+  assert.doesNotMatch(table, /default now\(\) \+ interval/);
   assert.match(sql, /'completed_invites', coalesce\(\(select jsonb_agg\(i\.code order by i\.code\)/);
   assert.match(sql, /'invite_code', c\.invite_code/);
   assert.match(sql, /if p_privacy_version in \('padel-research-privacy-v4', 'padel-research-privacy-v5'\) then/);
