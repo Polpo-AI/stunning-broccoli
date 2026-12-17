@@ -675,29 +675,38 @@ test('codice invito: formato, frammento del link e nessun legame con le risposte
   assert.equal((await failing.response(request('', { ...base, inviteCode: '7K2M9Q4XAB' }))).status, 202);
 });
 
-test('codice invito sul recapito del circolo, mai sui giocatori', async () => {
+test('circolo invitato: solo spunta e nome facoltativo, niente recapiti né circolo', async () => {
   const saved = [];
   const service = intake.createResearchIntake(fakeConfig, { response: async () => { throw Error('unexpected'); }, contact: async value => { saved.push(value); return { code: 'accepted', contact_id: idempotencyKey() }; } });
-  const base = { email: 'club@example.test', name: 'Nome Prova', clubName: 'Circolo prova', researchContact: true, marketingOptIn: false, ageConfirmed: true, ageBand: '18_plus', consentAccepted: true, privacyVersion: 'padel-research-privacy-v5', idempotencyKey: idempotencyKey(), website: '' };
-  assert.equal((await service.contact(request('', { ...base, inviteCode: '7k2m9q4xab' }))).status, 202);
-  assert.equal(saved[0].invite_code, '7K2M9Q4XAB');
-  assert.equal((await service.contact(request('', base))).status, 202);
-  assert.equal(saved[1].invite_code, null);
-  assert.notEqual(saved[0].payload_hash, saved[1].payload_hash, 'il codice entra nel digest del recapito');
-  assert.equal((await service.contact(request('', { ...base, inviteCode: 'NONVALIDO' }))).status, 422);
-  const { clubName, ...player } = base;
-  assert.equal((await service.contact(request('', { ...player, inviteCode: '7K2M9Q4XAB' }))).status, 422);
-  assert.equal(saved.length, 2);
+  const base = { inviteCode: '7k2m9q4xab', researchContact: true, marketingOptIn: false, ageConfirmed: true, ageBand: '18_plus', consentAccepted: true, privacyVersion: 'padel-research-privacy-v5', idempotencyKey: idempotencyKey(), website: '' };
+  assert.equal((await service.contact(request('', base))).status, 202, 'senza nome');
+  assert.deepEqual([saved[0].invite_code, saved[0].email, saved[0].phone, saved[0].contact_name, saved[0].club_name], ['7K2M9Q4XAB', null, null, null, undefined]);
+  assert.equal((await service.contact(request('', { ...base, name: 'Anna' }))).status, 202);
+  assert.equal(saved[1].contact_name, 'Anna');
+  assert.notEqual(saved[0].payload_hash, saved[1].payload_hash);
+  for (const change of [{ inviteCode: 'NONVALIDO' }, { email: 'a@b.it' }, { phone: '+393331234567' }, { clubName: 'Circolo' }, { preferredTime: 'Mattina' }, { researchContact: false }, { ageBand: '14_17' }]) {
+    assert.equal((await service.contact(request('', { ...base, ...change }))).status, 422, JSON.stringify(change));
+  }
+  // Senza codice resta il modulo completo, che non porta mai un codice.
+  const club = { email: 'club@example.test', name: 'Nome Prova', clubName: 'Circolo prova', researchContact: true, marketingOptIn: false, ageConfirmed: true, ageBand: '18_plus', consentAccepted: true, privacyVersion: 'padel-research-privacy-v5', idempotencyKey: idempotencyKey(), website: '' };
+  assert.equal((await service.contact(request('', club))).status, 202);
+  assert.equal(saved[2].invite_code, undefined);
+  assert.equal(saved.length, 3);
 
   const calls = [];
   const client = Object.create(intake.ResearchStoreClient.prototype);
-  client.rpc = async (name, body) => { calls.push([name, body]); return name === 'research_submit_club_contact' ? { code: 'accepted', contact_id: 'c1' } : true; };
-  await client.contact({ ...saved[0] });
+  client.rpc = async (name, body) => { calls.push([name, body]); return name === 'research_mark_invite' ? true : { code: 'accepted', contact_id: 'c1' }; };
   await client.contact({ ...saved[1] });
+  await client.contact({ ...saved[2] });
   await client.invite('7K2M9Q4XAB');
-  assert.deepEqual(calls.map(c => c[0]), ['research_submit_club_contact', 'research_set_contact_invite', 'research_submit_club_contact', 'research_mark_invite']);
-  assert.deepEqual(calls[1][1], { p_contact: 'c1', p_code: '7K2M9Q4XAB' });
-  assert.equal(Object.keys(calls[0][1]).some(key => /invite/.test(key)), false, 'la RPC del recapito resta invariata');
+  assert.deepEqual(calls.map(c => c[0]), ['research_submit_invite_contact', 'research_submit_club_contact', 'research_mark_invite']);
+  assert.deepEqual(Object.keys(calls[0][1]).sort(), ['p_age_band', 'p_code', 'p_contact_name', 'p_idempotency_hash', 'p_ip_hash', 'p_payload_hash', 'p_privacy_version']);
+  assert.equal(calls[0][1].p_code, '7K2M9Q4XAB');
+  assert.equal(Object.keys(calls[1][1]).some(key => /invite/.test(key)), false, 'la RPC del recapito completo resta invariata');
+  const survey = fs.readFileSync('components/research/Survey.tsx', 'utf8');
+  assert.match(survey, /const invited = !isPlayer && !!invite;/);
+  assert.match(survey, /researchContact && invited && <label>Nome \(facoltativo\)/);
+  assert.match(survey, /researchContact && !invited && <>/);
 });
 
 test('migration codice invito: v5, tabella separata, RPC solo service_role, export con i codici compilati', () => {
@@ -706,11 +715,13 @@ test('migration codice invito: v5, tabella separata, RPC solo service_role, expo
   const table = sql.slice(sql.indexOf('create table research_private.invite_completions'), sql.indexOf(');', sql.indexOf('create table research_private.invite_completions')));
   assert.doesNotMatch(table, /response|answer|contact|timestamptz not null default now\(\),/, 'nessun legame con risposte o recapiti, nessun orario preciso');
   assert.match(sql, /alter table research_private\.invite_completions enable row level security/);
-  for (const fn of ['research_mark_invite\\(text\\)', 'research_set_contact_invite\\(uuid, text\\)']) {
+  for (const fn of ['research_mark_invite\\(text\\)', 'research_submit_invite_contact\\(text,text,text,text,text,text,text\\)']) {
     assert.match(sql, new RegExp(`revoke all on function public\\.${fn} from public, anon, authenticated`));
     assert.match(sql, new RegExp(`grant execute on function public\\.${fn} to service_role`));
   }
-  assert.match(sql, /where id = p_contact and club_name is not null and invite_code is null/);
+  assert.match(sql, /check \(email is not null or phone is not null or invite_code is not null\)/);
+  assert.match(sql, /values \(null, null, nullif\(trim\(p_contact_name\), ''\), p_code, true, false,/);
+  assert.match(sql, /where \(c\.club_name is not null or c\.invite_code is not null\) and c\.research_contact and c\.expires_at > now\(\)/);
   assert.match(sql, /delete from research_private\.invite_completions where expires_at<=now\(\)/);
   assert.match(sql, /'completed_invites', coalesce\(\(select jsonb_agg\(i\.code order by i\.code\)/);
   assert.match(sql, /'invite_code', c\.invite_code/);

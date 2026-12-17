@@ -1,7 +1,7 @@
 -- Polpo-AI/team #195 (scelta di Davide in chat del 17/12/2026, «Codice nel link, risposte anonime»).
 -- Ogni email di outreach ai circoli porta un codice opaco per circolo nel frammento del link (#c=…).
 -- Il sito salva SOLO che quel codice ha compilato il questionario (giorno, nessun riferimento alla risposta) e lo mette
--- accanto al recapito se il circolo lascia i contatti. Le risposte restano anonime: nessuna colonna le lega al codice.
+-- accanto alla richiesta di ricontatto, se il circolo la dà. Le risposte restano anonime: nessuna colonna le lega al codice.
 -- Informativa padel-research-privacy-v5 (dice del codice). Transizione: le RPC accettano v2-v5, come per la v4.
 alter table research_private.survey_contacts drop constraint survey_contacts_privacy_version_check;
 alter table research_private.survey_contacts
@@ -168,8 +168,12 @@ revoke all on research_private.invite_completions from public, anon, authenticat
 grant select, insert, delete on research_private.invite_completions to service_role;
 comment on table research_private.invite_completions is 'Codici invito dei circoli che hanno compilato (team#195). Nessuna risposta, nessun recapito. 12 mesi.';
 
+-- Circolo invitato (Davide 17/12): sul sito solo la spunta di ricontatto e il nome facoltativo. Email e telefono li ha
+-- già il team nel foglio Contatti: il codice basta a ritrovare la riga. Il recapito resta separato dalle risposte.
 alter table research_private.survey_contacts
-  add column invite_code text check (invite_code ~ '^[0-9A-HJKMNP-TV-Z]{10}$');
+  add column invite_code text check (invite_code ~ '^[0-9A-HJKMNP-TV-Z]{10}$'),
+  drop constraint survey_contacts_channel_check,
+  add constraint survey_contacts_channel_check check (email is not null or phone is not null or invite_code is not null);
 
 create function public.research_mark_invite(p_code text)
 returns boolean language plpgsql security invoker set search_path = pg_catalog, research_private as $$
@@ -182,23 +186,47 @@ begin
   return v_rows = 1;
 end; $$;
 
--- Il codice va solo su un recapito di circolo appena salvato e non si sovrascrive.
-create function public.research_set_contact_invite(p_contact uuid, p_code text)
-returns boolean language plpgsql security invoker set search_path = pg_catalog, research_private as $$
+-- Stesse regole di research_submit_contact (consenso, revoca, idempotenza, limite per rete, 90 giorni), ma senza
+-- email né telefono: solo codice, nome facoltativo e consenso al ricontatto per la ricerca.
+create function public.research_submit_invite_contact(
+  p_code text, p_contact_name text, p_privacy_version text,
+  p_idempotency_hash text, p_payload_hash text, p_ip_hash text, p_age_band text
+) returns table(code text, contact_id uuid)
+language plpgsql security invoker set search_path = pg_catalog, research_private as $$
 declare
-  v_rows integer;
+  v_id uuid;
+  v_existing_hash text;
 begin
   if p_code is null or p_code !~ '^[0-9A-HJKMNP-TV-Z]{10}$' then raise exception 'invalid_invite'; end if;
-  update research_private.survey_contacts set invite_code = p_code
-  where id = p_contact and club_name is not null and invite_code is null;
-  get diagnostics v_rows = row_count;
-  return v_rows = 1;
+  if p_age_band is distinct from '18_plus' or p_privacy_version is distinct from 'padel-research-privacy-v5' then raise exception 'invalid_consent'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(p_idempotency_hash,0));
+  if exists(select 1 from research_private.consent_evidence where purpose='contact' and subject_hash=p_idempotency_hash and withdrawn_at is not null) then
+    return query select 'conflict'::text, null::uuid; return;
+  end if;
+  insert into research_private.survey_contacts
+    (email, phone, contact_name, invite_code, research_contact, marketing_opt_in, privacy_version, idempotency_hash, payload_hash)
+  values (null, null, nullif(trim(p_contact_name), ''), p_code, true, false, p_privacy_version, p_idempotency_hash, p_payload_hash)
+  on conflict (idempotency_hash) do nothing
+  returning id into v_id;
+  if v_id is null then
+    select id, payload_hash into v_id, v_existing_hash
+    from research_private.survey_contacts where idempotency_hash = p_idempotency_hash;
+    if v_existing_hash = p_payload_hash then return query select 'duplicate'::text, v_id; else return query select 'conflict'::text, null::uuid; end if;
+    return;
+  end if;
+  if not research_private.take_rate_slot('contact', p_ip_hash, 5) then
+    delete from research_private.survey_contacts where id = v_id;
+    return query select 'rate_limited'::text, null::uuid;
+    return;
+  end if;
+  insert into research_private.consent_evidence(purpose,subject_hash,privacy_version,age_band) values ('contact',p_idempotency_hash,p_privacy_version,p_age_band);
+  return query select 'accepted'::text, v_id;
 end; $$;
 
 revoke all on function public.research_mark_invite(text) from public, anon, authenticated;
-revoke all on function public.research_set_contact_invite(uuid, text) from public, anon, authenticated;
+revoke all on function public.research_submit_invite_contact(text,text,text,text,text,text,text) from public, anon, authenticated;
 grant execute on function public.research_mark_invite(text) to service_role;
-grant execute on function public.research_set_contact_invite(uuid, text) to service_role;
+grant execute on function public.research_submit_invite_contact(text,text,text,text,text,text,text) to service_role;
 
 create or replace function public.research_delete_expired()
 returns table(deleted_responses bigint,deleted_contacts bigint,deleted_rate_keys bigint)
@@ -225,7 +253,7 @@ as $$
       'id', c.id, 'club_name', c.club_name, 'contact_name', c.contact_name, 'email', c.email, 'phone', c.phone,
       'acquired_at', c.acquired_at, 'invite_code', c.invite_code) order by c.acquired_at, c.id)
       from research_private.survey_contacts c
-      where c.club_name is not null and c.research_contact and c.expires_at > now()), '[]'::jsonb),
+      where (c.club_name is not null or c.invite_code is not null) and c.research_contact and c.expires_at > now()), '[]'::jsonb),
     'completed_invites', coalesce((select jsonb_agg(i.code order by i.code)
       from research_private.invite_completions i where i.expires_at > now()), '[]'::jsonb),
     'generated_at', now());

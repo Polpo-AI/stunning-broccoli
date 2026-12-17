@@ -3,7 +3,7 @@
 // attivo e non scaduto. Nessun dato personale nei log; risposta mai in cache.
 import { timingSafeEqual } from 'node:crypto';
 
-export type HubContact = { id: string; club_name: string; contact_name: string | null; email: string | null; phone: string | null; acquired_at: string; invite_code: string | null };
+export type HubContact = { id: string; club_name: string | null; contact_name: string | null; email: string | null; phone: string | null; acquired_at: string; invite_code: string | null };
 type Store = { rpc<T>(name: string, body: object): Promise<T> };
 const headers = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' };
 

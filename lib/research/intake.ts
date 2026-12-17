@@ -130,12 +130,16 @@ export function createResearchIntake(config: ResearchConfig, store: ResearchStor
       const clubName = text(fields.clubName);
       const preferredTime = text(fields.preferredTime);
       const isClub = Object.hasOwn(fields, 'clubName');
+      // team#195: circolo arrivato dal link dell'invito. Email e telefono li ha già il team (foglio Contatti): qui solo la
+      // richiesta di ricontatto e, se vuole, il nome. Niente circolo, recapiti o fascia oraria.
+      const invite = Object.hasOwn(fields, 'inviteCode') ? inviteCode(fields.inviteCode) : null;
+      const invited = Object.hasOwn(fields, 'inviteCode');
       // Contacts of minors are not collected (survey v5): only the 18+ band can ask for a callback.
       if (!validObject(body, keys, keys.filter(key => !optional.includes(key))) || optional.some(key => fields[key] !== undefined && typeof fields[key] !== 'string') ||
+          (invited && (!invite || ['email', 'phone', 'clubName', 'preferredTime'].some(key => Object.hasOwn(fields, key)))) ||
           (isClub && (!clubName || !nameValue || clubName.length > 120 || CONTROL.test(clubName))) ||
           (Object.hasOwn(fields, 'preferredTime') && (!isClub || preferredTime.length > 80 || CONTROL.test(preferredTime))) ||
-          (Object.hasOwn(fields, 'inviteCode') && (!isClub || !inviteCode(fields.inviteCode))) ||
-          (!emailValue && !phoneValue) || emailValue.length > 254 || (emailValue && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(emailValue)) ||
+          (!invited && !emailValue && !phoneValue) || emailValue.length > 254 || (emailValue && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(emailValue)) ||
           (phoneValue && !PHONE.test(phoneValue.replace(PHONE_SEPARATORS, ''))) || nameValue.length > 80 || CONTROL.test(nameValue) ||
           body.researchContact !== true || body.marketingOptIn !== false || body.ageConfirmed !== true || body.ageBand !== '18_plus' || body.consentAccepted !== true || body.privacyVersion !== RESEARCH_PRIVACY_VERSION || typeof body.idempotencyKey !== 'string' ||
           !UUID.test(body.idempotencyKey) || body.website !== '') {
@@ -148,12 +152,13 @@ export function createResearchIntake(config: ResearchConfig, store: ResearchStor
         email: normalizedEmail,
         phone: normalizedPhone,
         contact_name: contactName,
-        ...(isClub ? { club_name: clubName, preferred_time: preferredTime || null, invite_code: inviteCode(fields.inviteCode) } : {}),
+        ...(isClub ? { club_name: clubName, preferred_time: preferredTime || null } : {}),
+        ...(invite ? { invite_code: invite } : {}),
         research_contact: body.researchContact,
         marketing_opt_in: body.marketingOptIn,
         privacy_version: RESEARCH_PRIVACY_VERSION,
         idempotency_hash: hash(config.hmacKey, `contact:${body.idempotencyKey.toLowerCase()}`),
-        payload_hash: hash(config.hmacKey, JSON.stringify({ email: normalizedEmail, phone: normalizedPhone, name: contactName, ...(isClub ? { clubName, preferredTime, inviteCode: inviteCode(fields.inviteCode) } : {}), researchContact: body.researchContact, marketingOptIn: body.marketingOptIn, privacyVersion: RESEARCH_PRIVACY_VERSION, ageBand: body.ageBand })),
+        payload_hash: hash(config.hmacKey, JSON.stringify({ email: normalizedEmail, phone: normalizedPhone, name: contactName, ...(isClub ? { clubName, preferredTime } : {}), ...(invite ? { inviteCode: invite } : {}), researchContact: body.researchContact, marketingOptIn: body.marketingOptIn, privacyVersion: RESEARCH_PRIVACY_VERSION, ageBand: body.ageBand })),
         ip_hash: ipHash(request, config, 'contact'), age_band: body.ageBand as '14_17' | '18_plus',
       };
       try {
@@ -191,15 +196,14 @@ export class ResearchStoreClient implements ResearchStore {
   async invite(code: string) {
     await this.rpc<boolean>('research_mark_invite', { p_code: code });
   }
-  async contact(input: Parameters<ResearchStore['contact']>[0]) {
-    const receipt = await this.contactRow(input);
-    // Il codice invito si lega al recapito appena salvato (mai alle risposte).
-    if (['accepted', 'duplicate'].includes(receipt.code) && receipt.contact_id && input.invite_code) {
-      await this.rpc<boolean>('research_set_contact_invite', { p_contact: receipt.contact_id, p_code: input.invite_code });
+  contact(input: Parameters<ResearchStore['contact']>[0]) {
+    // Circolo invitato: richiesta di ricontatto legata al codice, senza recapiti (mai alle risposte).
+    if (input.invite_code) {
+      return this.rpc<ContactReceipt>('research_submit_invite_contact', {
+        p_code: input.invite_code, p_contact_name: input.contact_name, p_privacy_version: input.privacy_version,
+        p_idempotency_hash: input.idempotency_hash, p_payload_hash: input.payload_hash, p_ip_hash: input.ip_hash, p_age_band: input.age_band,
+      });
     }
-    return receipt;
-  }
-  private contactRow(input: Parameters<ResearchStore['contact']>[0]) {
     return this.rpc<ContactReceipt>(input.club_name ? 'research_submit_club_contact' : 'research_submit_contact', {
       ...(input.club_name ? { p_club_name: input.club_name, p_preferred_time: input.preferred_time ?? null } : {}),
       p_email: input.email, p_phone: input.phone, p_contact_name: input.contact_name, p_research_contact: input.research_contact, p_marketing_opt_in: input.marketing_opt_in,
