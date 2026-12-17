@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import PolpoIcon from '@/components/landing/PolpoIcon';
 import { RESEARCH_PRIVACY_VERSION } from '@/lib/research/privacy';
+import { inviteCode as validInvite, inviteFromHash } from '@/lib/research/invite';
 import { useEffect, useRef, useState } from 'react';
 import { type Answers, type Audience, type Field, type Texts, ageBandOf, compactAnswers, isScreenedOut, progressFor, showsQuestionCount, startScreen as firstScreen, isUnderAge, otherTextId, OTHER_TEXT_MAX, questions, relevantTexts, surveyVersion, toggle, updateAnswer, validQuestion } from '@/lib/research/questions';
 
@@ -62,6 +63,20 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
   const [contactSending, setContactSending] = useState(false);
   const [submissionKey, setSubmissionKey] = useState('');
   const [contactKey, setContactKey] = useState('');
+  // team#195: codice invito del circolo dal frammento del link (#c=…). Si toglie subito dall'indirizzo e resta solo nella
+  // scheda (sessionStorage), così un ricaricamento non lo perde e non finisce in cronologia o segnalibri.
+  const [invite, setInvite] = useState<string | null>(null);
+  useEffect(() => {
+    if (audience !== 'circoli') return;
+    try {
+      const fromLink = inviteFromHash(window.location.hash);
+      if (fromLink) {
+        sessionStorage.setItem('polpo-research-invite', fromLink);
+        window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+      }
+      setInvite(fromLink ?? validInvite(sessionStorage.getItem('polpo-research-invite')));
+    } catch { /* storage non disponibile: si procede senza codice */ }
+  }, [audience]);
   const title = useRef<HTMLHeadingElement>(null);
   const recall = useRef<HTMLDivElement>(null);
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -149,7 +164,7 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
     setSubmissionKey(key);
     try {
       const sentTexts = relevantTexts(audience, answers, texts);
-      const payload = { audience, surveyVersion: version, answers: compactAnswers(answers), ...(Object.keys(sentTexts).length ? { texts: sentTexts } : {}), ...(isPlayer ? { ageConfirmed: playerAgeBand !== null, ageBand: playerAgeBand } : {}), consentAccepted, privacyVersion: RESEARCH_PRIVACY_VERSION, idempotencyKey: key, website: '' };
+      const payload = { audience, surveyVersion: version, answers: compactAnswers(answers), ...(Object.keys(sentTexts).length ? { texts: sentTexts } : {}), ...(isPlayer ? { ageConfirmed: playerAgeBand !== null, ageBand: playerAgeBand } : {}), consentAccepted, privacyVersion: RESEARCH_PRIVACY_VERSION, idempotencyKey: key, website: '', ...(!isPlayer && invite ? { inviteCode: invite } : {}) };
       const result = await fetch('/api/research/responses', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), cache: 'no-store' });
       const receipt = await result.json().catch(() => null);
       if (!result.ok || receipt?.status !== 'saved') throw new Error(receipt?.message || 'Non possiamo confermare il salvataggio. Riprova.');
@@ -172,7 +187,7 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
     try {
       const result = await fetch('/api/research/contacts', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...(email ? { email } : {}), ...(phone ? { phone } : {}), ...(contactName.trim() ? { name: contactName.trim() } : {}), ...(!isPlayer ? { clubName: clubName.trim(), preferredTime: preferredTime.trim() } : {}), researchContact, marketingOptIn: false, ageConfirmed: true, ageBand: '18_plus', consentAccepted: researchContact, privacyVersion: RESEARCH_PRIVACY_VERSION, idempotencyKey: key, website: '' }), cache: 'no-store',
+        body: JSON.stringify({ ...(email ? { email } : {}), ...(phone ? { phone } : {}), ...(contactName.trim() ? { name: contactName.trim() } : {}), ...(!isPlayer ? { clubName: clubName.trim(), preferredTime: preferredTime.trim(), ...(invite ? { inviteCode: invite } : {}) } : {}), researchContact, marketingOptIn: false, ageConfirmed: true, ageBand: '18_plus', consentAccepted: researchContact, privacyVersion: RESEARCH_PRIVACY_VERSION, idempotencyKey: key, website: '' }), cache: 'no-store',
       });
       const receipt = await result.json().catch(() => null);
       if (!result.ok || receipt?.status !== 'saved') throw new Error(receipt?.message || 'Non possiamo confermare il salvataggio del recapito. Riprova.');

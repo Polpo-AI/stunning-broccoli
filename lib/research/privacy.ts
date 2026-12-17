@@ -1,1 +1,1 @@
-export const RESEARCH_PRIVACY_VERSION = 'padel-research-privacy-v4';
+export const RESEARCH_PRIVACY_VERSION = 'padel-research-privacy-v5';
