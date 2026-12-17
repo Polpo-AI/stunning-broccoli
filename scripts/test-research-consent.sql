@@ -1,4 +1,4 @@
--- Run on an isolated DB with all research migrations installed (up to player_survey_v5). Rolls back fixtures.
+-- Run on an isolated DB with all research migrations installed (up to research_invite_codes). Rolls back fixtures.
 begin;
 set local role service_role;
 do $$
@@ -58,11 +58,34 @@ begin
  select * into r from public.research_submit_contact(null,'+393331234569',null,true,false,'padel-research-privacy-v4',repeat('f',63)||'0',repeat('f',64),repeat('c',64),'18_plus'); assert r.code='accepted';
  assert (select expires_at <= acquired_at + interval '91 days' from research_private.survey_contacts where idempotency_hash=repeat('f',63)||'0');
  select * into w from public.research_withdraw('response',repeat('d',64),repeat('9',64)); assert w.code='revoked' and w.email_notified;
- begin perform public.research_submit_response('giocatori','padel-players-v5','{"sport":["padel"]}',null,null,repeat('0',64),repeat('b',64),repeat('c',64),'18_plus','padel-research-privacy-v5'); raise exception 'unknown privacy should be rejected'; exception when raise_exception then null; end;
+-- v5 informativa (team#195, codice invito): risposte a 12 mesi; il codice si segna a parte e va solo sul recapito del circolo.
+ select * into r from public.research_submit_response('giocatori','padel-players-v5','{"sport":["padel"]}',null,null,repeat('7',64),repeat('b',64),repeat('9',64),'18_plus','padel-research-privacy-v5'); assert r.code='accepted';
+ assert (select expires_at = acquired_at + interval '12 months' from research_private.survey_responses where idempotency_hash=repeat('7',64));
+ assert public.research_mark_invite('7K2M9Q4XAB');
+ assert not public.research_mark_invite('7K2M9Q4XAB');
+ begin perform public.research_mark_invite('7k2m9q4xab'); raise exception 'lowercase invite should be rejected'; exception when raise_exception then if sqlerrm <> 'invalid_invite' then raise; end if; end;
+ assert (select completed_on = (now() at time zone 'Europe/Rome')::date and expires_at = ((completed_on + interval '12 months 1 day') at time zone 'Europe/Rome') and (expires_at at time zone 'Europe/Rome')::time = '00:00' from research_private.invite_completions where code='7K2M9Q4XAB');
+ select * into r from public.research_submit_invite_contact('7K2M9Q4XAB',' Anna ','padel-research-privacy-v5',repeat('6',64),repeat('f',64),repeat('3',64),'18_plus'); assert r.code='accepted';
+ assert (select email is null and phone is null and club_name is null and contact_name='Anna' and invite_code='7K2M9Q4XAB' and research_contact and not marketing_opt_in and expires_at <= acquired_at + interval '91 days' from research_private.survey_contacts where id=r.contact_id);
+ assert exists(select 1 from research_private.consent_evidence where purpose='contact' and subject_hash=repeat('6',64) and privacy_version='padel-research-privacy-v5' and age_band='18_plus');
+ select * into w from public.research_submit_invite_contact('7K2M9Q4XAB',' Anna ','padel-research-privacy-v5',repeat('6',64),repeat('f',64),repeat('3',64),'18_plus'); assert w.code='duplicate' and w.contact_id=r.contact_id;
+ select * into w from public.research_submit_invite_contact('7K2M9Q4XAB',null,'padel-research-privacy-v5',repeat('6',64),repeat('e',64),repeat('3',64),'18_plus'); assert w.code='conflict';
+ begin perform public.research_submit_invite_contact('7K2M9Q4XAB',null,'padel-research-privacy-v4',repeat('2',64),repeat('f',64),repeat('3',64),'18_plus'); raise exception 'v4 invite contact should be rejected'; exception when raise_exception then if sqlerrm <> 'invalid_consent' then raise; end if; end;
+ begin perform public.research_submit_invite_contact('7K2M9Q4XAB',null,'padel-research-privacy-v5',repeat('2',64),repeat('f',64),repeat('3',64),'14_17'); raise exception 'minor invite contact should be rejected'; exception when raise_exception then if sqlerrm <> 'invalid_consent' then raise; end if; end;
+ begin insert into research_private.survey_contacts(email,phone,research_contact,marketing_opt_in,privacy_version,idempotency_hash,payload_hash) values (null,null,true,false,'padel-research-privacy-v5',repeat('1',64),repeat('f',64)); raise exception 'contact without channel should be rejected'; exception when check_violation then null; end;
+ assert (select x->'contacts' @> jsonb_build_array(jsonb_build_object('contact_name','Anna','invite_code','7K2M9Q4XAB','email',null)) and x->'completed_invites' = '["7K2M9Q4XAB"]'::jsonb from (select public.research_club_contacts_for_hub() x) t);
+ insert into research_private.invite_completions(code, expires_at) values ('ABCDEFGHJK', now() - interval '1 second');
+ assert (select x->'completed_invites' = '["7K2M9Q4XAB"]'::jsonb from (select public.research_club_contacts_for_hub() x) t);
+ perform public.research_delete_expired();
+ assert not exists(select 1 from research_private.invite_completions where code='ABCDEFGHJK');
+ assert exists(select 1 from research_private.invite_completions where code='7K2M9Q4XAB');
+ begin perform public.research_submit_response('giocatori','padel-players-v5','{"sport":["padel"]}',null,null,repeat('0',64),repeat('b',64),repeat('c',64),'18_plus','padel-research-privacy-v6'); raise exception 'unknown privacy should be rejected'; exception when raise_exception then if sqlerrm <> 'invalid_consent' then raise; end if; end;
 end $$;
 set local role anon;
 do $$ begin
  begin perform public.research_withdraw('response',repeat('a',64),repeat('d',64)); raise exception 'anon should be denied'; exception when insufficient_privilege then null; end;
  begin perform 1 from research_private.survey_responses; raise exception 'anon should be denied'; exception when insufficient_privilege then null; end;
+ begin perform public.research_mark_invite('7K2M9Q4XAB'); raise exception 'anon should be denied'; exception when insufficient_privilege then null; end;
+ begin perform public.research_club_contacts_for_hub(); raise exception 'anon should be denied'; exception when insufficient_privilege then null; end;
 end $$;
 rollback;

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import PolpoIcon from '@/components/landing/PolpoIcon';
 import { RESEARCH_PRIVACY_VERSION } from '@/lib/research/privacy';
+import { inviteCode as validInvite, inviteFromHash } from '@/lib/research/invite';
 import { useEffect, useRef, useState } from 'react';
 import { type Answers, type Audience, type Field, type Texts, ageBandOf, compactAnswers, isScreenedOut, progressFor, showsQuestionCount, startScreen as firstScreen, isUnderAge, otherTextId, OTHER_TEXT_MAX, questions, relevantTexts, surveyVersion, toggle, updateAnswer, validQuestion } from '@/lib/research/questions';
 
@@ -62,6 +63,20 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
   const [contactSending, setContactSending] = useState(false);
   const [submissionKey, setSubmissionKey] = useState('');
   const [contactKey, setContactKey] = useState('');
+  // team#195: codice invito del circolo dal frammento del link (#c=…). Si toglie subito dall'indirizzo e resta solo nella
+  // scheda (sessionStorage), così un ricaricamento non lo perde e non finisce in cronologia o segnalibri.
+  const [invite, setInvite] = useState<string | null>(null);
+  useEffect(() => {
+    if (audience !== 'circoli') return;
+    try {
+      const fromLink = inviteFromHash(window.location.hash);
+      if (fromLink) {
+        sessionStorage.setItem('polpo-research-invite', fromLink);
+        window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+      }
+      setInvite(fromLink ?? validInvite(sessionStorage.getItem('polpo-research-invite')));
+    } catch { /* storage non disponibile: si procede senza codice */ }
+  }, [audience]);
   const title = useRef<HTMLHeadingElement>(null);
   const recall = useRef<HTMLDivElement>(null);
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -149,7 +164,7 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
     setSubmissionKey(key);
     try {
       const sentTexts = relevantTexts(audience, answers, texts);
-      const payload = { audience, surveyVersion: version, answers: compactAnswers(answers), ...(Object.keys(sentTexts).length ? { texts: sentTexts } : {}), ...(isPlayer ? { ageConfirmed: playerAgeBand !== null, ageBand: playerAgeBand } : {}), consentAccepted, privacyVersion: RESEARCH_PRIVACY_VERSION, idempotencyKey: key, website: '' };
+      const payload = { audience, surveyVersion: version, answers: compactAnswers(answers), ...(Object.keys(sentTexts).length ? { texts: sentTexts } : {}), ...(isPlayer ? { ageConfirmed: playerAgeBand !== null, ageBand: playerAgeBand } : {}), consentAccepted, privacyVersion: RESEARCH_PRIVACY_VERSION, idempotencyKey: key, website: '', ...(!isPlayer && invite ? { inviteCode: invite } : {}) };
       const result = await fetch('/api/research/responses', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), cache: 'no-store' });
       const receipt = await result.json().catch(() => null);
       if (!result.ok || receipt?.status !== 'saved') throw new Error(receipt?.message || 'Non possiamo confermare il salvataggio. Riprova.');
@@ -160,6 +175,8 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
       setError(cause instanceof Error ? cause.message : 'Non possiamo confermare il salvataggio. Le risposte sono ancora disponibili: riprova.');
     } finally { setSending(false); }
   }
+  // Circolo invitato: email e telefono li abbiamo già dall'invito, qui solo spunta e nome facoltativo (team#195).
+  const invited = !isPlayer && !!invite;
   async function saveContact(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!collectionEnabled || !researchContact || contactSending || contactSaved || (isPlayer && !adultPlayer)) return;
@@ -172,7 +189,7 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
     try {
       const result = await fetch('/api/research/contacts', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...(email ? { email } : {}), ...(phone ? { phone } : {}), ...(contactName.trim() ? { name: contactName.trim() } : {}), ...(!isPlayer ? { clubName: clubName.trim(), preferredTime: preferredTime.trim() } : {}), researchContact, marketingOptIn: false, ageConfirmed: true, ageBand: '18_plus', consentAccepted: researchContact, privacyVersion: RESEARCH_PRIVACY_VERSION, idempotencyKey: key, website: '' }), cache: 'no-store',
+        body: JSON.stringify({ ...(invited ? { inviteCode: invite } : { ...(email ? { email } : {}), ...(phone ? { phone } : {}) }), ...(contactName.trim() ? { name: contactName.trim() } : {}), ...(!isPlayer && !invited ? { clubName: clubName.trim(), preferredTime: preferredTime.trim() } : {}), researchContact, marketingOptIn: false, ageConfirmed: true, ageBand: '18_plus', consentAccepted: researchContact, privacyVersion: RESEARCH_PRIVACY_VERSION, idempotencyKey: key, website: '' }), cache: 'no-store',
       });
       const receipt = await result.json().catch(() => null);
       if (!result.ok || receipt?.status !== 'saved') throw new Error(receipt?.message || 'Non possiamo confermare il salvataggio del recapito. Riprova.');
@@ -214,8 +231,9 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
             <p className="research-hint">{collectionEnabled && responseSaved ? 'Le risposte sono state salvate. ' : ''}{isPlayer ? 'Se vuoi, puoi lasciare un recapito per un colloquio di ricerca di circa 15 minuti. Non è obbligatorio per inviare il questionario.' : "Grazie per il contributo. Se desideri raccontarci meglio le procedure del tuo circolo, puoi chiedere un’intervista di ricerca di circa 20–25 minuti. È facoltativa e non comporta impegni commerciali."}</p>
             {adultPlayer && <p className="research-incentive">Potresti ricevere sconti nei circoli che frequenti: chiedi al tuo circolo se ci sono promozioni per chi risponde o partecipa al colloquio.</p>}
             {isPlayer && !adultPlayer ? <><p className="research-fine">Il ricontatto è riservato ai maggiorenni: per chi ha 14–17 anni non raccogliamo recapiti.</p><div className="research-actions"><span /><button className="research-primary" onClick={finish}>Termina</button></div></> : collectionEnabled ? <form onSubmit={saveContact}><fieldset className="research-contact"><legend>Contatto facoltativo, separato dalle risposte</legend>
-              <label><input type="checkbox" disabled={contactSaved || contactSending} checked={researchContact} onChange={event => { setResearchContact(event.target.checked); setContactKey(''); }} /> Desidero essere ricontattato/a per un breve colloquio di ricerca. {!isPlayer && 'Confermo di essere maggiorenne. '}Acconsento al trattamento dei recapiti che indico per organizzare il colloquio{isPlayer ? ' e per ricevere l’eventuale sconto' : ''}; posso revocare il consenso in qualsiasi momento.</label>
-              {researchContact && <>
+              <label><input type="checkbox" disabled={contactSaved || contactSending} checked={researchContact} onChange={event => { setResearchContact(event.target.checked); setContactKey(''); }} /> {invited ? <>Potete ricontattarci per un breve colloquio di ricerca all’email o al telefono a cui ci avete scritto. Confermo di essere maggiorenne; posso revocare il consenso in qualsiasi momento.</> : <>Desidero essere ricontattato/a per un breve colloquio di ricerca. {!isPlayer && 'Confermo di essere maggiorenne. '}Acconsento al trattamento dei recapiti che indico per organizzare il colloquio{isPlayer ? ' e per ricevere l’eventuale sconto' : ''}; posso revocare il consenso in qualsiasi momento.</>}</label>
+              {researchContact && invited && <label>Nome (facoltativo)<input type="text" disabled={contactSaved || contactSending} maxLength={80} autoComplete="name" value={contactName} onChange={event => { setContactName(event.target.value); setContactKey(''); }} /></label>}
+              {researchContact && !invited && <>
                 <label>{isPlayer ? 'Nome (facoltativo)' : 'Nome e cognome'}<input type="text" required={!isPlayer} disabled={contactSaved || contactSending} maxLength={80} autoComplete={isPlayer ? "given-name" : "name"} value={contactName} onChange={event => { setContactName(event.target.value); setContactKey(''); }} /></label>
                 {!isPlayer && <label>Nome circolo<input type="text" required maxLength={120} autoComplete="organization" disabled={contactSaved || contactSending} value={clubName} onChange={event => { setClubName(event.target.value); setContactKey(''); }} /></label>}
                 {isPlayer ? <><label>Email<input type="email" disabled={contactSaved || contactSending} maxLength={254} autoComplete="email" value={contactEmail} onChange={event => { setContactEmail(event.target.value); setContactKey(''); }} /></label>
@@ -223,10 +241,10 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
                 </> : <label>Email o telefono<input type="text" required maxLength={254} disabled={contactSaved || contactSending} value={clubContact} onChange={event => { setClubContact(event.target.value); setContactKey(''); }} /></label>}
                 {!isPlayer && <label>Fascia oraria preferita (facoltativa)<input type="text" maxLength={80} disabled={contactSaved || contactSending} value={preferredTime} onChange={event => { setPreferredTime(event.target.value); setContactKey(''); }} /></label>}
               </>}
-              <p className="research-fine">Basta un’email o un telefono. Il recapito serve solo per il colloquio di ricerca{isPlayer ? ' e per l’eventuale sconto a chi lo svolge' : ''}, non attiva comunicazioni promozionali e resta separato dalle risposte. <a href="/ricerca/informativa" target="_blank" rel="noopener noreferrer">Leggi l’informativa dedicata</a>.</p>
+              <p className="research-fine">{invited ? 'Non serve scrivere email o telefono: usiamo quelli dell’invito. ' : 'Basta un’email o un telefono. '}Il recapito serve solo per il colloquio di ricerca{isPlayer ? ' e per l’eventuale sconto a chi lo svolge' : ''}, non attiva comunicazioni promozionali e resta separato dalle risposte. <a href="/ricerca/informativa" target="_blank" rel="noopener noreferrer">Leggi l’informativa dedicata</a>.</p>
               {error && <p role="alert" className="research-error">{error}</p>}
               {contactSaved && <p role="status">Il recapito è stato salvato separatamente.</p>}
-              <div className="research-actions"><button type="button" className="research-secondary" disabled={contactSending} onClick={finish}>{contactSaved ? 'Termina' : 'Termina senza lasciare recapiti'}</button><button className="research-primary" disabled={contactSending || contactSaved || !researchContact || (isPlayer ? !contactEmail.trim() && !contactPhone.trim() : !clubContact.trim())}>{contactSending ? 'Salvataggio…' : contactSaved ? 'Salvato' : 'Salva il recapito'}</button></div>
+              <div className="research-actions"><button type="button" className="research-secondary" disabled={contactSending} onClick={finish}>{contactSaved ? 'Termina' : 'Termina senza lasciare recapiti'}</button><button className="research-primary" disabled={contactSending || contactSaved || !researchContact || (invited ? false : isPlayer ? !contactEmail.trim() && !contactPhone.trim() : !clubContact.trim())}>{contactSending ? 'Salvataggio…' : contactSaved ? 'Salvato' : invited ? 'Conferma' : 'Salva il recapito'}</button></div>
             </fieldset></form> : <>
               <fieldset disabled className="research-contact"><legend>Contatto non disponibile nella preview</legend><label><input type="checkbox" /> Desidero essere ricontattato/a per un breve colloquio di ricerca.</label><label>Nome (facoltativo)<input type="text" placeholder="Campo disattivato" autoComplete="off" /></label><label>Email<input type="email" placeholder="Campo disattivato" autoComplete="off" /></label><label>oppure telefono<input type="tel" placeholder="Campo disattivato" autoComplete="off" /></label></fieldset>
               <p className="research-fine">Qui non raccogliamo recapiti né richieste di ricontatto. L’informativa e il sistema di raccolta devono essere completati prima dell’attivazione.</p>
