@@ -617,3 +617,31 @@ test('HTML notification is a table with escaped participant text and is sent alo
   await notify.sendResearchNotification({ enabled: true, resendKey: 're_synthetic_key_123', from: 'a@b.it', to: 'info@polpo-ai.com' }, n, async () => true, async (_u, init) => { calls.push(JSON.parse(init.body)); return new Response('{}'); });
   assert.ok(calls[0].html.includes('<table') && calls[0].text.includes('Altro (testo)'));
 });
+
+// Team Hub #195: elenco dei recapiti dei circoli solo con il token giusto, solo i campi necessari, mai in cache.
+test('export recapiti circoli per Team Hub: token, campi e errori', async () => {
+  const hub = require('../lib/research/hub-export.ts');
+  const secret = 'x'.repeat(40);
+  const contact = { id: '00000000-0000-4000-8000-000000000001', club_name: 'Circolo', contact_name: 'Nome', email: 'a@b.it', phone: '+39061234567', acquired_at: '2026-12-16T10:00:00Z' };
+  const calls = [];
+  const store = { rpc: async (name, body) => { calls.push([name, body]); return { contacts: [contact], generated_at: '2026-12-17T03:00:00Z' }; } };
+  const req = auth => new Request('https://polpo-ai.com/api/internal/research-club-contacts', { headers: auth ? { Authorization: auth } : {} });
+  for (const bad of [null, 'Bearer ' + 'y'.repeat(40), 'Bearer ' + secret + 'z', secret]) {
+    const r = await hub.exportClubContacts(req(bad), secret, store);
+    assert.equal(r.status, 401);
+  }
+  assert.equal((await hub.exportClubContacts(req('Bearer short'), 'short', store)).status, 401, 'segreto troppo corto: mai valido');
+  assert.equal(calls.length, 0);
+  const ok = await hub.exportClubContacts(req('Bearer ' + secret), secret, store);
+  assert.equal(ok.status, 200);
+  assert.equal(ok.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await ok.json(), { contacts: [contact], generated_at: '2026-12-17T03:00:00Z' });
+  assert.deepEqual(calls, [['research_club_contacts_for_hub', {}]]);
+  assert.equal((await hub.exportClubContacts(req('Bearer ' + secret), secret, null)).status, 503);
+  const broken = { rpc: async () => { throw new Error('boom'); } };
+  assert.equal((await hub.exportClubContacts(req('Bearer ' + secret), secret, broken)).status, 503);
+  const sql = fs.readFileSync('supabase/migrations/20261217030000_research_club_contacts_for_hub.sql', 'utf8');
+  assert.match(sql, /c\.club_name is not null and c\.research_contact and c\.expires_at > now\(\)/);
+  assert.match(sql, /revoke all on function public\.research_club_contacts_for_hub\(\) from public, anon, authenticated/);
+  assert.doesNotMatch(sql, /marketing_opt_in|answers|idempotency_hash/);
+});
