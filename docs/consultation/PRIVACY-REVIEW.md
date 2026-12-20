@@ -4,7 +4,7 @@ Testo approvato dal titolare nella chat il 5 novembre 2026, con gestione delle r
 
 ## Titolare e contatti
 
-Il titolare del trattamento è Polpo AI, con sede in via Madrid 38, Aprilia (LT), Italia. Per informazioni sul trattamento e per esercitare i tuoi diritti puoi scrivere a info@polpo-ai.com.
+Il titolare del trattamento è TECNODOMUS360 SOCIETA' A RESPONSABILITA' LIMITATA SEMPLIFICATA (in forma abbreviata TECNODOMUS360 S.R.L.S.), che offre il servizio Polpo, con sede legale in Via Madrid 38, 04011 Aprilia (LT), Italia, Partita IVA e codice fiscale 03395620598, REA LT - 339463, PEC tecnodomus360@pecimprese.it. Per informazioni sul trattamento e per esercitare i tuoi diritti puoi scrivere a info@polpo-ai.com.
 
 ## Quali dati raccogliamo
 
