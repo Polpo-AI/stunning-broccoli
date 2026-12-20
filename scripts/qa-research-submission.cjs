@@ -106,7 +106,7 @@ const fixtures = {
         assert.deepEqual(saved.at(-1).answer_texts,{bookingToolOther:'Calendario interno'});
         assert.equal(saved.at(-1).age_band, 'not_collected');
         await page.getByRole('checkbox',{name:/Desidero essere ricontattato/}).check();
-        await page.getByLabel('Nome e cognome').fill('Nome sintetico');
+        await page.getByLabel('Nome (facoltativo)').fill('Nome sintetico');
         await page.getByLabel('Nome circolo').fill('Circolo sintetico');
         await page.getByLabel('Email o telefono').fill('club@example.invalid');
         await page.getByLabel('Fascia oraria preferita').fill('Mattina');

@@ -138,7 +138,7 @@ export function createResearchIntake(config: ResearchConfig, store: ResearchStor
       // Contacts of minors are not collected (survey v5): only the 18+ band can ask for a callback.
       if (!validObject(body, keys, keys.filter(key => !optional.includes(key))) || optional.some(key => fields[key] !== undefined && typeof fields[key] !== 'string') ||
           (invited && (!invite || ['email', 'phone', 'clubName', 'preferredTime'].some(key => Object.hasOwn(fields, key)))) ||
-          (isClub && (!clubName || !nameValue || clubName.length > 120 || CONTROL.test(clubName))) ||
+          (isClub && (!clubName || clubName.length > 120 || CONTROL.test(clubName))) ||
           (Object.hasOwn(fields, 'preferredTime') && (!isClub || preferredTime.length > 80 || CONTROL.test(preferredTime))) ||
           (!invited && !emailValue && !phoneValue) || emailValue.length > 254 || (emailValue && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(emailValue)) ||
           (phoneValue && !PHONE.test(phoneValue.replace(PHONE_SEPARATORS, ''))) || nameValue.length > 80 || CONTROL.test(nameValue) ||

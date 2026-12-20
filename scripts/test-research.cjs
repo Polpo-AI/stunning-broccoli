@@ -396,8 +396,13 @@ test('contact accepts email or phone with optional name, adults only, and never 
   }
   assert.equal((await service.contact(request('', { ...base, email: 'club@example.test', name: 'Nome Prova', clubName: 'Circolo prova', preferredTime: 'Mattina' }))).status, 202);
   assert.deepEqual([saved[2].club_name, saved[2].preferred_time], ['Circolo prova','Mattina']);
-  assert.equal((await service.contact(request('', { ...base, email: 'club@example.test', clubName: 'Circolo prova' }))).status, 422);
-  assert.equal(saved.length, 3);
+  // Il nome del referente è facoltativo anche senza invito: basta il nome del circolo.
+  assert.equal((await service.contact(request('', { ...base, email: 'club@example.test', clubName: 'Circolo prova' }))).status, 202);
+  assert.deepEqual([saved[3].club_name, saved[3].contact_name], ['Circolo prova', null]);
+  for (const change of [{ clubName: '' }, { clubName: '   ' }, { clubName: 'x'.repeat(121) }]) {
+    assert.equal((await service.contact(request('', { ...base, email: 'club@example.test', name: 'Nome Prova', ...change }))).status, 422, JSON.stringify(change));
+  }
+  assert.equal(saved.length, 4);
 });
 
 test('v5 migration is additive and keeps the deployed RPC signatures', () => {
@@ -742,4 +747,15 @@ test('migration codice invito: v5, tabella separata, RPC solo service_role, expo
   const notice = fs.readFileSync('app/ricerca/informativa/page.tsx', 'utf8');
   assert.match(notice, /padel-research-privacy-v5/);
   assert.match(notice, /codice/);
+});
+
+test('migration nome facoltativo: RPC circoli richiede solo il nome del circolo, stessa firma e permessi', () => {
+  const sql = fs.readFileSync('supabase/migrations/20261220160000_club_contact_name_optional.sql', 'utf8');
+  assert.match(sql, /create or replace function public\.research_submit_club_contact\(/);
+  assert.match(sql, /if nullif\(trim\(p_club_name\), ''\) is null then/);
+  assert.doesNotMatch(sql, /nullif\(trim\(p_contact_name\), ''\) is null/);
+  assert.match(sql, /revoke all on function public\.research_submit_club_contact\([^)]*\) from public, anon, authenticated;/);
+  assert.match(sql, /grant execute on function public\.research_submit_club_contact\([^)]*\) to service_role;/);
+  const survey = fs.readFileSync('components/research/Survey.tsx', 'utf8');
+  assert.doesNotMatch(survey, /Nome e cognome/);
 });
