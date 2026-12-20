@@ -6,4 +6,5 @@
 @media(prefers-reduced-motion:reduce){.inner-page *{animation:none!important;transition:none!important}}
 
 .a-inner{background:#030b1a;min-height:80vh}.a-footer{flex-wrap:wrap}.a-footer nav{display:flex;gap:20px;flex-wrap:wrap}.a-footer nav a{font-size:11px;color:#b9cedf;min-height:44px;display:inline-flex;align-items:center}.a-footer nav a:hover{color:#60eee6}
+.a-footer .a-footer-legal{flex-basis:100%;order:11;width:auto;font-size:10px;color:#98aac2}
 .a-footer .a-footer-sectors{flex-basis:100%;order:10;column-gap:20px;row-gap:0;padding-top:14px;border-top:1px solid #6dbef615}
