@@ -18,6 +18,42 @@ Usiamo i dati per esaminare la tua richiesta, ricontattarti attraverso i recapit
 
 Nome, attività, settore e almeno un recapito sono necessari per gestire il percorso e rispondere. Il racconto, gli strumenti e i problemi sono facoltativi; se indichi più problemi, ti chiediamo quale considerare principale. Puoi scegliere di non compilare i campi facoltativi. Senza un recapito non possiamo ricontattarti. Puoi anche scriverci direttamente via email.
 
+## Servizio Polpo per i circoli sportivi
+
+Polpo offre ai circoli sportivi un assistente digitale, basato su intelligenza artificiale, che risponde su WhatsApp ai soci sul numero del circolo. L’assistente aiuta a prenotare i campi, a organizzare partite, lezioni e tornei, manda inviti, conferme e promemoria e risponde alle domande frequenti. La segreteria del circolo segue tutto da una dashboard e può sempre intervenire di persona. I messaggi passano dalla WhatsApp Business Platform di Meta, a cui Polpo accede per conto del circolo e con la sua autorizzazione. L’assistente si presenta sempre come assistente digitale (AI) e non si spaccia mai per una persona.
+
+## Servizio per i circoli: chi è il titolare e qual è il nostro ruolo
+
+Per i dati dei soci e delle altre persone che scrivono al numero del circolo il titolare del trattamento è il circolo. Polpo li tratta per conto del circolo, come responsabile del trattamento ai sensi dell’articolo 28 del GDPR, secondo l’accordo firmato con il circolo e soltanto per fornire il servizio. L’informativa completa la fornisce il circolo: se non l’hai ricevuta, chiedila alla segreteria del tuo circolo. Questa sezione spiega che cosa fa Polpo con quei dati.
+
+## Servizio per i circoli: quali dati trattiamo per conto dei circoli
+
+Trattiamo il numero WhatsApp e il nome; i messaggi scambiati con l’assistente, con data e ora e stato di consegna; dei messaggi vocali conserviamo soltanto la trascrizione; le prenotazioni, le partite, le lezioni e i tornei; il livello e le preferenze di gioco; le risposte agli inviti; gli eventuali altri dati che il circolo decide di chiedere ai propri soci, ciascuno per la finalità indicata dal circolo nella sua informativa.
+
+## Servizio per i circoli: perché li trattiamo
+
+Usiamo questi dati soltanto per fornire il servizio al circolo: capire le richieste e rispondere, prenotare, organizzare le partite e proporle ai soci adatti in base a livello, disponibilità e risposte agli inviti precedenti, mandare conferme, promemoria e avvisi del circolo, tenere il servizio sicuro e funzionante e dare al circolo statistiche sulla propria attività. Non usiamo questi dati per pubblicità nostra o di terzi, non li vendiamo e non li usiamo, né li facciamo usare ai nostri fornitori, per addestrare modelli di intelligenza artificiale.
+
+## Servizio per i circoli: chi riceve i dati del servizio
+
+Oltre al personale autorizzato del circolo e alle persone di Polpo che sviluppano e assistono il servizio, tenute alla riservatezza, i dati sono trattati da fornitori tecnici vincolati da contratto: Meta (WhatsApp Business Platform) per la messaggistica, Anthropic per l’intelligenza artificiale che elabora i messaggi, OpenAI per la trascrizione dei messaggi vocali, Hetzner per i server (Germania), Supabase per il database (Irlanda) e Backblaze per le copie di sicurezza cifrate (Unione europea). Meta, Anthropic e OpenAI possono trattare dati negli Stati Uniti: in questi casi valgono le garanzie descritte nella sezione sui trattamenti fuori dallo Spazio economico europeo. Agli altri giocatori della stessa partita arrivano soltanto nome e livello di gioco, mai il numero di telefono.
+
+## Servizio per i circoli: per quanto tempo
+
+I messaggi WhatsApp restano per 30 giorni, poi vengono cancellati. Il profilo e lo storico delle partite restano finché il socio è iscritto al circolo e il circolo usa il servizio, secondo le istruzioni del circolo. Le copie di sicurezza si cancellano entro 16 giorni. Alla fine del rapporto con il circolo i dati vengono restituiti al circolo o cancellati, come previsto dall’accordo.
+
+## Servizio per i circoli: come chiedere la cancellazione dei dati e gli altri diritti
+
+Puoi chiedere di vedere, correggere o cancellare i tuoi dati, oppure di non ricevere più inviti, in tre modi: scrivendolo all’assistente su WhatsApp, rivolgendoti alla segreteria del tuo circolo oppure scrivendo a info@polpo-ai.com e indicando il circolo e il tuo numero WhatsApp. Le richieste che arrivano a noi le passiamo al circolo, che è il titolare, e le eseguiamo secondo le sue istruzioni: la risposta arriva entro un mese. Con la cancellazione il profilo viene reso anonimo e le conversazioni vengono eliminate; le copie di sicurezza si cancellano entro 16 giorni. Restano validi il reclamo al Garante e gli altri diritti descritti nella sezione «I tuoi diritti».
+
+## Servizio per i circoli: se gestisci un circolo o usi la dashboard
+
+Per i dati di chi gestisce il circolo e di chi usa la dashboard (recapiti, account, accessi, registro delle operazioni, consumi del servizio) il titolare siamo noi. Li trattiamo per fornire il servizio e gestire il contratto e, in base al nostro legittimo interesse, per la sicurezza degli accessi. L’informativa completa viene consegnata con il contratto ed è disponibile scrivendo a info@polpo-ai.com.
+
+## Polpo for sports clubs: summary in English
+
+Polpo provides sports clubs with an AI assistant that answers their members on the club's WhatsApp number through the WhatsApp Business Platform (bookings, matches, lessons, reminders). For members' data the club is the data controller and Polpo acts as its data processor (GDPR art. 28). We process phone number, name, messages, bookings and playing preferences only to provide the service; we do not sell data, use it for advertising or use it to train AI models. Chat messages are deleted after 30 days. To request deletion of your data, write to the assistant, to your club or to info@polpo-ai.com.
+
 ## Nessun marketing nel primo avvio
 
 Questo percorso non raccoglie consensi per newsletter, non iscrive a campagne e non usa la richiesta di consulenza per inviare comunicazioni promozionali. Un’eventuale futura attività di marketing richiederà una valutazione e un’informativa specifiche.
