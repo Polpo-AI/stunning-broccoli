@@ -2,10 +2,10 @@
 
 import Link from 'next/link';
 import PolpoIcon from '@/components/landing/PolpoIcon';
-import { RESEARCH_PRIVACY_VERSION } from '@/lib/research/privacy';
+import { privacyPath, privacyVersion } from '@/lib/research/privacy';
 import { inviteCode as validInvite, inviteFromHash } from '@/lib/research/invite';
 import { useEffect, useRef, useState } from 'react';
-import { type Answers, type Audience, type Field, type Texts, ageBandOf, compactAnswers, isScreenedOut, progressFor, showsQuestionCount, startScreen as firstScreen, isUnderAge, otherTextId, OTHER_TEXT_MAX, questions, relevantTexts, surveyVersion, toggle, updateAnswer, validQuestion } from '@/lib/research/questions';
+import { type Answers, type Audience, type Field, type Texts, ageBandOf, compactAnswers, isScreenedOut, progressFor, showsQuestionCount, startScreen as firstScreen, isUnderAge, numberedQuestions, otherTextId, OTHER_TEXT_MAX, questions, relevantTexts, surveyVersion, toggle, updateAnswer, validQuestion } from '@/lib/research/questions';
 
 /** Icone dei mockup per la domanda 2 dei circoli (sport praticati). */
 const SPORT_ICONS: Record<string, React.ReactNode> = {
@@ -67,14 +67,15 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
   // scheda (sessionStorage), così un ricaricamento non lo perde e non finisce in cronologia o segnalibri.
   const [invite, setInvite] = useState<string | null>(null);
   useEffect(() => {
-    if (audience !== 'circoli') return;
+    if (audience === 'giocatori') return;
+    const storageKey = audience === 'beauty' ? 'polpo-research-invite-beauty' : 'polpo-research-invite';
     try {
       const fromLink = inviteFromHash(window.location.hash);
       if (fromLink) {
-        sessionStorage.setItem('polpo-research-invite', fromLink);
+        sessionStorage.setItem(storageKey, fromLink);
         window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
       }
-      setInvite(fromLink ?? validInvite(sessionStorage.getItem('polpo-research-invite')));
+      setInvite(fromLink ?? validInvite(sessionStorage.getItem(storageKey)));
     } catch { /* storage non disponibile: si procede senza codice */ }
   }, [audience]);
   const title = useRef<HTMLHeadingElement>(null);
@@ -90,6 +91,9 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
     if (advanceTimer.current !== null) clearTimeout(advanceTimer.current);
   }, []);
   const isPlayer = audience === 'giocatori';
+  // Beauty usa layout e flusso dei circoli, con testi suoi e la sua informativa.
+  const isBeauty = audience === 'beauty';
+  const policy = privacyPath(audience);
   const playerAgeBand = isPlayer ? ageBandOf(answers) : null;
   const allQuestions = questions(audience, answers);
   const question = allQuestions[step];
@@ -129,7 +133,7 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
   function next() {
     clearAdvance();
     if (!isPlayer && question.fields.some(field => field.other && answers[field.id]?.includes(field.other) && !texts[otherTextId(field.id)]?.trim())) { setError('Specifica la risposta nel campo di testo.'); return; }
-    if (!validQuestion(question, answers)) { setError(!isPlayer && question.number === '03' ? 'Seleziona una fascia per ogni sport indicato.' : 'Scegli una risposta per ogni gruppo.'); return; }
+    if (!validQuestion(question, answers)) { setError(audience === 'circoli' && question.number === '03' ? 'Seleziona una fascia per ogni sport indicato.' : question.number === '03a' ? 'Seleziona una fascia per ogni riga.' : 'Scegli una risposta per ogni gruppo.'); return; }
     setError('');
     if (isPlayer && isScreenedOut(answers)) { setScreenedForAge(isUnderAge(answers)); setAnswers({}); setTexts({}); navigate('screened'); return; }
     if (step >= last) navigate('review'); else setStep(step + 1);
@@ -164,7 +168,7 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
     setSubmissionKey(key);
     try {
       const sentTexts = relevantTexts(audience, answers, texts);
-      const payload = { audience, surveyVersion: version, answers: compactAnswers(answers), ...(Object.keys(sentTexts).length ? { texts: sentTexts } : {}), ...(isPlayer ? { ageConfirmed: playerAgeBand !== null, ageBand: playerAgeBand } : {}), consentAccepted, privacyVersion: RESEARCH_PRIVACY_VERSION, idempotencyKey: key, website: '', ...(!isPlayer && invite ? { inviteCode: invite } : {}) };
+      const payload = { audience, surveyVersion: version, answers: compactAnswers(answers), ...(Object.keys(sentTexts).length ? { texts: sentTexts } : {}), ...(isPlayer ? { ageConfirmed: playerAgeBand !== null, ageBand: playerAgeBand } : {}), consentAccepted, privacyVersion: privacyVersion(audience), idempotencyKey: key, website: '', ...(!isPlayer && invite ? { inviteCode: invite } : {}) };
       const result = await fetch('/api/research/responses', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), cache: 'no-store' });
       const receipt = await result.json().catch(() => null);
       if (!result.ok || receipt?.status !== 'saved') throw new Error(receipt?.message || 'Non possiamo confermare il salvataggio. Riprova.');
@@ -189,7 +193,7 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
     try {
       const result = await fetch('/api/research/contacts', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...(invited ? { inviteCode: invite } : { ...(email ? { email } : {}), ...(phone ? { phone } : {}) }), ...(contactName.trim() ? { name: contactName.trim() } : {}), ...(!isPlayer && !invited ? { clubName: clubName.trim(), preferredTime: preferredTime.trim() } : {}), researchContact, marketingOptIn: false, ageConfirmed: true, ageBand: '18_plus', consentAccepted: researchContact, privacyVersion: RESEARCH_PRIVACY_VERSION, idempotencyKey: key, website: '' }), cache: 'no-store',
+        body: JSON.stringify({ ...(invited ? { inviteCode: invite } : { ...(email ? { email } : {}), ...(phone ? { phone } : {}) }), ...(contactName.trim() ? { name: contactName.trim() } : {}), ...(!isPlayer && !invited ? { clubName: clubName.trim(), preferredTime: preferredTime.trim() } : {}), researchContact, marketingOptIn: false, ageConfirmed: true, ageBand: '18_plus', consentAccepted: researchContact, privacyVersion: privacyVersion(audience), idempotencyKey: key, website: '' }), cache: 'no-store',
       });
       const receipt = await result.json().catch(() => null);
       if (!result.ok || receipt?.status !== 'saved') throw new Error(receipt?.message || 'Non possiamo confermare il salvataggio del recapito. Riprova.');
@@ -205,9 +209,9 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
               <p className="research-eyebrow">IL PUNTO DI VISTA DI CHI GIOCA</p>
               <p className="research-lead">Stiamo studiando come vengono organizzate le partite e le prenotazioni di padel e tennis. Ci interessano le tue esperienze reali, anche quando tutto funziona bene.</p>
               <p className="research-incentive">Potresti ricevere sconti nei circoli che frequenti: chiedi al tuo circolo se ci sono promozioni per chi risponde.</p>
-              <p className="research-fine">Circa 3–4 minuti. Per partecipare devi avere almeno 14 anni: la fascia d’età è chiesta alla fine. {collectionEnabled ? <>Le risposte vengono inviate solo dopo il riepilogo e un tuo invio esplicito. <a href="/ricerca/informativa" target="_blank" rel="noopener noreferrer">Leggi l’informativa</a>.</> : 'Questa è una prova privata: usa risposte fittizie, non vengono inviate né salvate.'}</p>
+              <p className="research-fine">Circa 3–4 minuti. Per partecipare devi avere almeno 14 anni: la fascia d’età è chiesta alla fine. {collectionEnabled ? <>Le risposte vengono inviate solo dopo il riepilogo e un tuo invio esplicito. <a href={policy} target="_blank" rel="noopener noreferrer">Leggi l’informativa</a>.</> : 'Questa è una prova privata: usa risposte fittizie, non vengono inviate né salvate.'}</p>
             </div>}
-            {progress?.label && <div className="research-progress-label"><span>Domanda {question.number.replace(/^0/, '')} di 9</span><span>{progress.value}% completato</span></div>}
+            {progress?.label && <div className="research-progress-label"><span>Domanda {question.number.replace(/^0/, '')} di {numberedQuestions(audience)}</span><span>{progress.value}% completato</span></div>}
             {progress && <progress value={progress.value} max={progress.max} aria-label="Avanzamento del questionario" />}
             {question.recall && question.recall.length > 0 && <div ref={recall} id="question-recall" className="research-recall"><p>In riferimento a:</p><ul>{question.recall.map(item => <li key={item}>{item}</li>)}</ul><p>della domanda precedente.</p></div>}
             <h1 ref={title} tabIndex={-1} aria-describedby={question.recall?.length ? 'question-recall' : undefined}>{question.title}</h1><p className="research-hint" id="question-hint">{question.hint || (isPlayer ? '' : question.fields.some(f => f.multi) ? 'Puoi selezionare più risposte' : 'Seleziona una risposta')}</p>
@@ -222,26 +226,26 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
             <p className="research-eyebrow">{showsQuestionCount(audience) ? 'RIEPILOGO DELLE RISPOSTE' : 'RIEPILOGO'}</p><h1 ref={title} tabIndex={-1}>Tutto come volevi?</h1><p className="research-hint">Puoi correggere le scelte. Nessuna risposta è stata inviata.</p>
             <ol className="research-review">{allQuestions.map((item, index) => <li key={item.number}><div><h2>{isPlayer ? index + 1 : item.number.replace(/^0/, '')}. {item.title}</h2>{item.fields.map(field => <p key={field.id}>{field.label && <strong>{field.label}: </strong>}{(answers[field.id] ?? []).map(value => field.options.find(option => option.value === value)?.label).filter(Boolean).join('; ') || (field.optional ? 'Nessuna risposta' : 'Da completare')}{field.other && answers[field.id]?.includes(field.other) && texts[otherTextId(field.id)]?.trim() ? ` (${texts[otherTextId(field.id)].trim()})` : ''}</p>)}{item.texts?.map(text => <p key={text.id}><strong>{text.label} </strong>{texts[text.id]?.trim() || 'Nessuna risposta'}</p>)}</div><button aria-label={`Modifica domanda ${isPlayer ? index + 1 : item.number}`} disabled={sending} onClick={() => { setStep(index); navigate('questions'); }}>Modifica</button></li>)}</ol>
 
-            {collectionEnabled && <label className="research-age-check"><input type="checkbox" checked={consentAccepted} disabled={sending} onChange={event => setConsentAccepted(event.target.checked)} /><span>Ho letto l’<a href="/ricerca/informativa" target="_blank" rel="noopener noreferrer">informativa</a> e acconsento al trattamento delle risposte per questa ricerca. Posso revocare il consenso con il codice ricevuto. Nessun marketing.</span></label>}
+            {collectionEnabled && <label className="research-age-check"><input type="checkbox" checked={consentAccepted} disabled={sending} onChange={event => setConsentAccepted(event.target.checked)} /><span>Ho letto l’<a href={policy} target="_blank" rel="noopener noreferrer">informativa</a> e acconsento al trattamento delle risposte per questa ricerca. Posso revocare il consenso con il codice ricevuto. Nessun marketing.</span></label>}
             {error && <p role="alert" className="research-error">{error}</p>}
             <div className="research-actions"><button className="research-secondary" disabled={sending} onClick={() => { setStep(last); navigate('questions'); }}>Indietro</button><button className="research-primary" disabled={sending || (collectionEnabled && !consentAccepted)} onClick={() => { const missing = allQuestions.findIndex(item => !validQuestion(item, answers)); if (missing >= 0) { setStep(missing); navigate('questions'); setError('Completa questa domanda dopo la modifica del percorso.'); } else if (collectionEnabled) void saveResponse(); else navigate('contact'); }}>{sending ? 'Salvataggio…' : collectionEnabled ? 'Invia le risposte' : 'Prosegui senza invio'} →</button></div>
           </>}
           {screen === 'contact' && <>
             <p className="research-eyebrow">FUORI DAL QUESTIONARIO · FACOLTATIVO</p><h1 ref={title} tabIndex={-1}>{isPlayer ? <>Grazie per le risposte.<br /><em>Ci racconti di più?</em></> : <>Restare in contatto?<br /><em>Un’intervista di ricerca.</em></>}</h1>
-            <p className="research-hint">{collectionEnabled && responseSaved ? 'Le risposte sono state salvate. ' : ''}{isPlayer ? 'Se vuoi, puoi lasciare un recapito per un colloquio di ricerca di circa 15 minuti. Non è obbligatorio per inviare il questionario.' : "Grazie per il contributo. Se desideri raccontarci meglio le procedure del tuo circolo, puoi chiedere un’intervista di ricerca di circa 20–25 minuti. È facoltativa e non comporta impegni commerciali."}</p>
+            <p className="research-hint">{collectionEnabled && responseSaved ? 'Le risposte sono state salvate. ' : ''}{isPlayer ? 'Se vuoi, puoi lasciare un recapito per un colloquio di ricerca di circa 15 minuti. Non è obbligatorio per inviare il questionario.' : isBeauty ? 'Grazie per il contributo. Se desideri raccontarci meglio come gestite gli appuntamenti nella tua attività, puoi chiedere un’intervista di ricerca di circa 10–15 minuti. È facoltativa e non comporta impegni commerciali.' : 'Grazie per il contributo. Se desideri raccontarci meglio le procedure del tuo circolo, puoi chiedere un’intervista di ricerca di circa 20–25 minuti. È facoltativa e non comporta impegni commerciali.'}</p>
             {adultPlayer && <p className="research-incentive">Potresti ricevere sconti nei circoli che frequenti: chiedi al tuo circolo se ci sono promozioni per chi risponde o partecipa al colloquio.</p>}
             {isPlayer && !adultPlayer ? <><p className="research-fine">Il ricontatto è riservato ai maggiorenni: per chi ha 14–17 anni non raccogliamo recapiti.</p><div className="research-actions"><span /><button className="research-primary" onClick={finish}>Termina</button></div></> : collectionEnabled ? <form onSubmit={saveContact}><fieldset className="research-contact"><legend>Contatto facoltativo, separato dalle risposte</legend>
               <label><input type="checkbox" disabled={contactSaved || contactSending} checked={researchContact} onChange={event => { setResearchContact(event.target.checked); setContactKey(''); }} /> {invited ? <>Potete ricontattarci per un breve colloquio di ricerca all’email o al telefono a cui ci avete scritto. Confermo di essere maggiorenne; posso revocare il consenso in qualsiasi momento.</> : <>Desidero essere ricontattato/a per un breve colloquio di ricerca. {!isPlayer && 'Confermo di essere maggiorenne. '}Acconsento al trattamento dei recapiti che indico per organizzare il colloquio{isPlayer ? ' e per ricevere l’eventuale sconto' : ''}; posso revocare il consenso in qualsiasi momento.</>}</label>
               {researchContact && invited && <label>Nome (facoltativo)<input type="text" disabled={contactSaved || contactSending} maxLength={80} autoComplete="name" value={contactName} onChange={event => { setContactName(event.target.value); setContactKey(''); }} /></label>}
               {researchContact && !invited && <>
                 <label>Nome (facoltativo)<input type="text" disabled={contactSaved || contactSending} maxLength={80} autoComplete={isPlayer ? "given-name" : "name"} value={contactName} onChange={event => { setContactName(event.target.value); setContactKey(''); }} /></label>
-                {!isPlayer && <label>Nome circolo<input type="text" required maxLength={120} autoComplete="organization" disabled={contactSaved || contactSending} value={clubName} onChange={event => { setClubName(event.target.value); setContactKey(''); }} /></label>}
+                {!isPlayer && <label>{isBeauty ? 'Nome dell’attività' : 'Nome circolo'}<input type="text" required maxLength={120} autoComplete="organization" disabled={contactSaved || contactSending} value={clubName} onChange={event => { setClubName(event.target.value); setContactKey(''); }} /></label>}
                 {isPlayer ? <><label>Email<input type="email" disabled={contactSaved || contactSending} maxLength={254} autoComplete="email" value={contactEmail} onChange={event => { setContactEmail(event.target.value); setContactKey(''); }} /></label>
                 <label>oppure telefono<input type="tel" disabled={contactSaved || contactSending} maxLength={24} autoComplete="tel" value={contactPhone} onChange={event => { setContactPhone(event.target.value); setContactKey(''); }} /></label>
                 </> : <label>Email o telefono<input type="text" required maxLength={254} disabled={contactSaved || contactSending} value={clubContact} onChange={event => { setClubContact(event.target.value); setContactKey(''); }} /></label>}
                 {!isPlayer && <label>Fascia oraria preferita (facoltativa)<input type="text" maxLength={80} disabled={contactSaved || contactSending} value={preferredTime} onChange={event => { setPreferredTime(event.target.value); setContactKey(''); }} /></label>}
               </>}
-              <p className="research-fine">{invited ? 'Non serve scrivere email o telefono: usiamo quelli dell’invito. ' : 'Basta un’email o un telefono. '}Il recapito serve solo per il colloquio di ricerca{isPlayer ? ' e per l’eventuale sconto a chi lo svolge' : ''}, non attiva comunicazioni promozionali e resta separato dalle risposte. <a href="/ricerca/informativa" target="_blank" rel="noopener noreferrer">Leggi l’informativa dedicata</a>.</p>
+              <p className="research-fine">{invited ? 'Non serve scrivere email o telefono: usiamo quelli dell’invito. ' : 'Basta un’email o un telefono. '}Il recapito serve solo per il colloquio di ricerca{isPlayer ? ' e per l’eventuale sconto a chi lo svolge' : ''}, non attiva comunicazioni promozionali e resta separato dalle risposte. <a href={policy} target="_blank" rel="noopener noreferrer">Leggi l’informativa dedicata</a>.</p>
               {error && <p role="alert" className="research-error">{error}</p>}
               {contactSaved && <p role="status">Il recapito è stato salvato separatamente.</p>}
               <div className="research-actions"><button type="button" className="research-secondary" disabled={contactSending} onClick={finish}>{contactSaved ? 'Termina' : 'Termina senza lasciare recapiti'}</button><button className="research-primary" disabled={contactSending || contactSaved || !researchContact || (invited ? false : isPlayer ? !contactEmail.trim() && !contactPhone.trim() : !clubContact.trim())}>{contactSending ? 'Salvataggio…' : contactSaved ? 'Salvato' : invited ? 'Conferma' : 'Salva il recapito'}</button></div>
@@ -256,13 +260,13 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
   </>;
   const notes = <>
       {receipts.length > 0 && <aside className="research-privacy" aria-label="Codici di revoca"><h2>Conserva i tuoi codici di revoca</h2><p>Copiali prima di chiudere o ricominciare: non li salviamo nel browser. Chi li possiede può cancellare i dati corrispondenti.</p>{receipts.map(receipt => <p key={receipt.purpose}>{receipt.purpose === 'response' ? 'Risposte' : 'Recapito'}: <code>{receipt.code}</code></p>)}<a href="/ricerca/revoca">Revoca il consenso e cancella i dati</a></aside>}
-      <details className="research-privacy"><summary>Informazioni sulla ricerca e sui dati</summary>{collectionEnabled ? <><p>Le risposte vengono inviate ai server di Polpo AI dopo il tuo invio esplicito. Non includono IP, user agent, email o identificativi pubblicitari nel dataset di ricerca. I recapiti, se forniti, sono acquisiti separatamente e non collegati alle risposte. <a href="/ricerca/informativa" target="_blank" rel="noopener noreferrer">Leggi l’informativa dedicata</a>.</p><p>Hosting, protezione anti-abuso e registri tecnici possono trattare dati tecnici di navigazione. Le risposte sono conservate per il periodo indicato nell’informativa.</p></> : <><p>Le risposte restano nella memoria della pagina e non vengono trasmesse, registrate nei log applicativi o conservate in cookie e storage del browser. Non inserire dati reali o informazioni su altre persone. I campi contatto e consenso sono disabilitati. I servizi di analytics dell’app non vengono montati su queste pagine.</p><p>Il servizio di hosting e la protezione di accesso possono trattare dati tecnici di navigazione: questa prova non promette anonimato assoluto. Prima della raccolta serviranno un’informativa approvata con titolare, finalità, basi giuridiche, conservazione, destinatari e diritti, più un backend verificato. Non usiamo la bozza privacy della mini-consulenza come informativa per la ricerca.</p></>}<p>La ricerca esplora comportamenti e intenzioni dichiarate. Non misura disponibilità a pagare, compatibilità tecnica con gestionali o risultati economici. Nessuna funzione AI è attivata.</p></details>
+      <details className="research-privacy"><summary>Informazioni sulla ricerca e sui dati</summary>{collectionEnabled ? <><p>Le risposte vengono inviate ai server di Polpo AI dopo il tuo invio esplicito. Non includono IP, user agent, email o identificativi pubblicitari nel dataset di ricerca. I recapiti, se forniti, sono acquisiti separatamente e non collegati alle risposte. <a href={policy} target="_blank" rel="noopener noreferrer">Leggi l’informativa dedicata</a>.</p><p>Hosting, protezione anti-abuso e registri tecnici possono trattare dati tecnici di navigazione. Le risposte sono conservate per il periodo indicato nell’informativa.</p></> : <><p>Le risposte restano nella memoria della pagina e non vengono trasmesse, registrate nei log applicativi o conservate in cookie e storage del browser. Non inserire dati reali o informazioni su altre persone. I campi contatto e consenso sono disabilitati. I servizi di analytics dell’app non vengono montati su queste pagine.</p><p>Il servizio di hosting e la protezione di accesso possono trattare dati tecnici di navigazione: questa prova non promette anonimato assoluto. Prima della raccolta serviranno un’informativa approvata con titolare, finalità, basi giuridiche, conservazione, destinatari e diritti, più un backend verificato. Non usiamo la bozza privacy della mini-consulenza come informativa per la ricerca.</p></>}<p>La ricerca esplora comportamenti e intenzioni dichiarate. Non misura disponibilità a pagare, compatibilità tecnica con gestionali o risultati economici. Nessuna funzione AI è attivata.</p></details>
   </>;
   const noscript = <noscript><p className="research-fine">La prova interattiva richiede JavaScript. Nessuna risposta può essere inviata da questa pagina.</p></noscript>;
   if (!isPlayer) {
     // Circoli: layout dei mockup (header proprio, titolo a sinistra, card della domanda a destra).
     const firstQuestion = screen === 'questions' && step === 0;
-    return <section className="research research--aurora research--club" aria-label={`Ricerca padel: ${audience}`}>
+    return <section className={`research research--aurora research--club${isBeauty ? ' research--beauty' : ''}`} aria-label={isBeauty ? 'Ricerca beauty' : `Ricerca padel: ${audience}`}>
       <div className="research-orbit" aria-hidden="true" />
       <div className="research-shell">
         <header className="club-top">
@@ -271,15 +275,15 @@ export default function Survey({ audience, collectionEnabled = false }: { audien
         </header>
         <div className={`club-layout${firstQuestion ? ' is-first' : ''}`}>
           <div className="club-intro">
-            <p className="club-eyebrow">Circoli di padel e tennis</p>
+            <p className="club-eyebrow">{isBeauty ? 'Centri estetici, saloni e settore beauty' : 'Circoli di padel e tennis'}</p>
             <p className="club-title">Solo un questionario. <span>Nessuna proposta commerciale.</span></p>
-            <p className="club-lead">Polpo AI studia come i circoli gestiscono le prenotazioni e le comunicazioni con i giocatori.<span className="club-lead-mobile"> Partecipare è facoltativo.</span></p>
+            <p className="club-lead">{isBeauty ? 'Polpo AI studia come centri estetici, saloni e le altre attività del settore beauty gestiscono gli appuntamenti e le comunicazioni con i clienti.' : 'Polpo AI studia come i circoli gestiscono le prenotazioni e le comunicazioni con i giocatori.'}<span className="club-lead-mobile"> Partecipare è facoltativo.</span></p>
           </div>
           <div className="research-panel">{panel}</div>
           {firstQuestion && <aside className="club-privacy" aria-label="Privacy e invio">
             <p className="club-privacy-title"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6l-7-3Z" /><path d="m9 12 2 2 4-4" /></svg>Privacy e invio</p>
             {collectionEnabled ? <><p>Non serve lasciare un recapito.</p><p>Rivedi le risposte nel riepilogo. Le invii solo quando premi «Invia le risposte».</p></> : <p>Questa è una prova privata: usa risposte fittizie, non vengono inviate né salvate.</p>}
-            <a href="/ricerca/informativa" target="_blank" rel="noopener noreferrer">Leggi l’informativa <PolpoIcon name="outward" /></a>
+            <a href={policy} target="_blank" rel="noopener noreferrer">Leggi l’informativa <PolpoIcon name="outward" /></a>
           </aside>}
         </div>
         {notes}

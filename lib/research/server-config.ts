@@ -1,12 +1,15 @@
 import { createHmac } from 'node:crypto';
 export { surveyVersion, SURVEY_VERSIONS } from './questions';
-import { RESEARCH_PRIVACY_VERSION } from './privacy';
-export { RESEARCH_PRIVACY_VERSION } from './privacy';
+import type { Audience } from './questions';
+import { BEAUTY_PRIVACY_VERSION, RESEARCH_PRIVACY_VERSION } from './privacy';
+export { BEAUTY_PRIVACY_VERSION, RESEARCH_PRIVACY_VERSION } from './privacy';
 export const RESEARCH_PRIVACY_STATUS: 'draft' | 'approved' = 'approved';
 const SITE_PROJECT = 'llbqoyucmvuijfobzryj';
 
 export type ResearchConfig = {
   enabled: boolean;
+  /** Survey beauty: oltre a `enabled` serve l'approvazione della sua informativa. */
+  beautyEnabled?: boolean;
   databaseUrl: string;
   databaseKey: string;
   projectRef: string;
@@ -49,11 +52,14 @@ export function readResearchConfig(env: Record<string, string | undefined> = pro
     databaseKey.length >= 20 &&
     hmacKey.length >= 32 &&
     origins.length > 0;
-  return { enabled, databaseUrl, databaseKey, projectRef, hmacKey, origins: Array.from(new Set(origins)) };
+  const beautyEnabled = enabled && env.RESEARCH_BEAUTY_PRIVACY_APPROVED_VERSION === BEAUTY_PRIVACY_VERSION;
+  return { enabled, beautyEnabled, databaseUrl, databaseKey, projectRef, hmacKey, origins: Array.from(new Set(origins)) };
 }
 
-export function researchPublicEnabled(env: Record<string, string | undefined> = process.env) {
-  if (env.VERCEL_ENV === 'production') return readResearchConfig(env).enabled;
+export const collectionEnabled = (config: ResearchConfig, audience: Audience) => config.enabled && (audience !== 'beauty' || !!config.beautyEnabled);
+
+export function researchPublicEnabled(env: Record<string, string | undefined> = process.env, audience: Audience = 'circoli') {
+  if (env.VERCEL_ENV === 'production') return collectionEnabled(readResearchConfig(env), audience);
   if (env.VERCEL_ENV === 'preview') return true;
   return env.NODE_ENV === 'development' || env.RESEARCH_LOCAL_PREVIEW === '1';
 }
