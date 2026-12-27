@@ -44,7 +44,7 @@ function researchRows(n: ResearchNotification): Row[] {
       const values = n.answers[field.id];
       if (!values?.length) continue;
       const labels = values.map(value => field.options.find(option => option.value === value)?.label ?? value);
-      const label = field.label && question.fields.length > 1 ? oneLine(field.label) : '';
+      const label = field.label && (question.fields.length > 1 || question.number === '03a') ? oneLine(field.label) : '';
       lines.push(`${label ? `${label}${/[?:]$/.test(label) ? ' ' : ': '}` : ''}${labels.join('; ')}`);
       const other = texts[otherTextId(field.id)];
       if (other) { used.add(otherTextId(field.id)); lines.push(`Altro (testo): ${oneLine(other)}`); }
@@ -61,7 +61,7 @@ function researchRows(n: ResearchNotification): Row[] {
   return rows;
 }
 
-const audienceName = (n: ResearchNotification) => n.audience === 'giocatori' ? 'giocatori' : 'circoli';
+const audienceName = (n: ResearchNotification) => n.audience;
 const FOOTER = [
   'Questa email non contiene recapiti: chi chiede il ricontatto lo fa in un passaggio separato, non collegato alle risposte.',
   'Le risposte si conservano 12 mesi: cancella questa notifica entro 12 mesi dalla ricezione.',

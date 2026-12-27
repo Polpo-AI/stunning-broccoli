@@ -431,12 +431,12 @@ test('both surveys open on the first question; only clubs see the question count
   // Clubs: the mockup intro (title, lead, privacy box on question 1) replaces the old welcome block.
   assert.doesNotMatch(survey, /!isPlayer && step === 0 && <div className="research-welcome">/);
   assert.match(survey, /Solo un questionario\. <span>Nessuna proposta commerciale\.<\/span>/);
-  assert.match(survey, /firstQuestion && <aside className="club-privacy"[\s\S]*?\/ricerca\/informativa/);
+  assert.match(survey, /firstQuestion && <aside className="club-privacy"[\s\S]*?href=\{policy\}/);
   assert.match(survey, /if \(skipFocus\.current\) \{ skipFocus\.current = false; return; \}/);
   // The player welcome keeps the age notice, the privacy link and the flyer's discount wording (no promise), without the question count.
   const welcome = survey.slice(survey.indexOf('research-welcome'), survey.indexOf('research-progress-label'));
   assert.match(welcome, /almeno 14 anni/);
-  assert.match(welcome, /\/ricerca\/informativa/);
+  assert.match(welcome, /href=\{policy\}/);
   assert.match(welcome, /chiedi al tuo circolo se ci sono promozioni per chi risponde/);
   assert.doesNotMatch(survey, /ci stiamo lavorando/);
   const notice = fs.readFileSync('app/ricerca/informativa/page.tsx', 'utf8');
@@ -743,7 +743,7 @@ test('migration codice invito: v5, tabella separata, RPC solo service_role, expo
   assert.equal((sql.match(/'padel-research-privacy-v5'/g) || []).length >= 7, true);
   const survey = fs.readFileSync('components/research/Survey.tsx', 'utf8');
   assert.match(survey, /window\.history\.replaceState\(window\.history\.state, '', window\.location\.pathname \+ window\.location\.search\)/);
-  assert.match(survey, /if \(audience !== 'circoli'\) return;/);
+  assert.match(survey, /if \(audience === 'giocatori'\) return;/);
   const notice = fs.readFileSync('app/ricerca/informativa/page.tsx', 'utf8');
   assert.match(notice, /padel-research-privacy-v5/);
   assert.match(notice, /codice/);
@@ -758,4 +758,96 @@ test('migration nome facoltativo: RPC circoli richiede solo il nome del circolo,
   assert.match(sql, /grant execute on function public\.research_submit_club_contact\([^)]*\) to service_role;/);
   const survey = fs.readFileSync('components/research/Survey.tsx', 'utf8');
   assert.doesNotMatch(survey, /Nome e cognome/);
+});
+
+// Survey beauty: testo v0.3 del team, stesso stile e flusso dei circoli, informativa e approvazione separate.
+const BEAUTY_PRIVACY = 'beauty-research-privacy-v1';
+function validBeautyAnswers() {
+  return { role: ['owner'], businessTypes: ['hair_salon'], employees: ['zero'], stations_hair_salon: ['1_3'], requestChannel: ['phone'], bookingTool: ['paper'], activities: ['none'], acquisition: ['referral'], issues: ['none'] };
+}
+test('beauty: domande, rami condizionali e risposte dipendenti', () => {
+  const numbers = answers => q.questions('beauty', answers).map(item => item.number);
+  assert.deepEqual(numbers({}), ['01', '02', '03', '04', '05', '06', '07', '08']);
+  const full = { ...validBeautyAnswers(), businessTypes: ['hair_salon', 'massage_center'], stations_massage_center: ['zero'], requestChannel: ['platform'], requestPlatform: ['uala'], bookingTool: ['software'], toolPlatform: ['fresha'], issues: ['no_show'], consequences: ['unused'], unfilled: ['1_2'] };
+  assert.deepEqual(numbers(full), ['01', '02', '03', '03a', '04', '04a', '05', '05a', '06', '07', '08', '09', '10']);
+  assert.equal(q.validAnswerSet('beauty', full), true);
+  assert.equal(q.validAnswerSet('beauty', validBeautyAnswers()), true);
+  assert.deepEqual(q.questions('beauty', full)[3].fields.map(f => f.label), ['Postazioni parrucchiere / barbiere', 'Cabine per massaggi']);
+  // La 9 compare anche con il solo «Altro»; la 10 solo con cancellazioni tardive o assenze.
+  assert.deepEqual(numbers({ issues: ['other'] }).slice(-2), ['08', '09']);
+  assert.ok(numbers({ issues: ['late_cancellations'] }).includes('10'));
+  assert.equal(numbers({ issues: ['none'] }).includes('09'), false);
+  for (const missing of ['stations_massage_center', 'requestPlatform', 'toolPlatform', 'consequences', 'unfilled']) {
+    const partial = { ...full }; delete partial[missing];
+    assert.equal(q.validAnswerSet('beauty', partial), false, missing);
+  }
+  assert.equal(q.updateAnswer(full, 'businessTypes', ['hair_salon']).stations_massage_center, undefined);
+  assert.deepEqual(q.updateAnswer(full, 'businessTypes', ['hair_salon']).stations_hair_salon, ['1_3']);
+  assert.equal(q.updateAnswer(full, 'issues', ['overlaps']).unfilled, undefined);
+  assert.equal(q.updateAnswer(full, 'bookingTool', ['paper']).toolPlatform, undefined);
+  assert.deepEqual(q.updateAnswer(full, 'bookingTool', ['platform']).toolPlatform, ['fresha']);
+  const other = { ...validBeautyAnswers(), role: ['other'] };
+  assert.equal(q.validAnswerSet('beauty', other), false, 'Altro va specificato');
+  assert.equal(q.validAnswerSet('beauty', other, undefined, { roleOther: 'Consulente' }), true);
+  assert.equal(q.surveyVersion('beauty'), 'beauty-v1');
+  assert.equal(q.numberedQuestions('beauty'), 10);
+  assert.equal(q.numberedQuestions('circoli'), 9);
+});
+
+test('beauty: si attiva solo con la sua informativa approvata, senza toccare le survey padel', () => {
+  const approved = {
+    RESEARCH_SUPABASE_URL: 'https://llbqoyucmvuijfobzryj.supabase.co', RESEARCH_SUPABASE_PROJECT_REF: 'llbqoyucmvuijfobzryj',
+    RESEARCH_SUPABASE_SERVICE_ROLE_KEY: 'synthetic-service-role-key-at-least-twenty', RESEARCH_HMAC_KEY: 'synthetic-hmac-key-at-least-thirty-two-characters',
+    RESEARCH_COLLECTION_ENABLED: 'true', RESEARCH_PUBLIC_ENABLED: 'true', RESEARCH_PRIVACY_APPROVED_VERSION: 'padel-research-privacy-v5', RESEARCH_RETENTION_JOB_VERIFIED: 'true', VERCEL_ENV: 'production',
+  };
+  assert.equal(serverConfig.researchPublicEnabled(approved), true);
+  assert.equal(serverConfig.researchPublicEnabled(approved, 'beauty'), false);
+  const active = { ...approved, RESEARCH_BEAUTY_PRIVACY_APPROVED_VERSION: BEAUTY_PRIVACY };
+  assert.equal(serverConfig.researchPublicEnabled(active, 'beauty'), true);
+  assert.equal(serverConfig.researchPublicEnabled({ ...active, RESEARCH_COLLECTION_ENABLED: 'false' }, 'beauty'), false);
+});
+
+test('beauty: invio, codice invito e ricontatto con la propria informativa', async () => {
+  const responses = [], contacts = [], marked = [];
+  const store = {
+    response: async value => { responses.push(value); return { code: 'accepted', response_id: '11111111-1111-4111-8111-111111111111' }; },
+    contact: async value => { contacts.push(value); return { code: 'accepted', contact_id: 'c1' }; },
+    invite: async (code, audience) => { marked.push([code, audience]); },
+  };
+  const body = { audience: 'beauty', surveyVersion: 'beauty-v1', answers: validBeautyAnswers(), consentAccepted: true, privacyVersion: BEAUTY_PRIVACY, idempotencyKey: idempotencyKey(), website: '' };
+  const contact = { email: 'salone@example.test', clubName: 'Salone prova', researchContact: true, marketingOptIn: false, ageConfirmed: true, ageBand: '18_plus', consentAccepted: true, privacyVersion: BEAUTY_PRIVACY, idempotencyKey: idempotencyKey(), website: '' };
+  const off = intake.createResearchIntake(fakeConfig, store);
+  assert.equal((await off.response(request('', body))).status, 503);
+  assert.equal((await off.contact(request('', contact))).status, 503);
+  assert.equal(responses.length + contacts.length, 0);
+  const service = intake.createResearchIntake({ ...fakeConfig, beautyEnabled: true }, store);
+  assert.equal((await service.response(request('', { ...body, inviteCode: '7k2m9q4xab' }))).status, 202);
+  assert.deepEqual([responses[0].audience, responses[0].survey_version, responses[0].age_band, responses[0].privacy_version], ['beauty', 'beauty-v1', 'not_collected', BEAUTY_PRIVACY]);
+  assert.deepEqual(marked, [['7K2M9Q4XAB', 'beauty']]);
+  assert.equal((await service.response(request('', { ...body, privacyVersion: 'padel-research-privacy-v5' }))).status, 422);
+  assert.equal((await service.response(request('', { ...body, audience: 'circoli', surveyVersion: 'padel-clubs-v6', answers: validClubAnswers() }))).status, 422);
+  assert.equal((await service.contact(request('', contact))).status, 202);
+  assert.deepEqual([contacts[0].privacy_version, contacts[0].club_name], [BEAUTY_PRIVACY, 'Salone prova']);
+  const { clubName: _omit, ...noName } = contact;
+  assert.equal((await service.contact(request('', noName))).status, 422, 'il nome dell’attività serve');
+  const calls = [];
+  const client = Object.create(intake.ResearchStoreClient.prototype);
+  client.rpc = async (name, args) => { calls.push([name, args]); return true; };
+  await client.invite('7K2M9Q4XAB', 'beauty');
+  await client.invite('7K2M9Q4XAB', 'circoli');
+  assert.deepEqual(calls, [['research_mark_invite', { p_code: '7K2M9Q4XAB', p_survey: 'beauty' }], ['research_mark_invite', { p_code: '7K2M9Q4XAB' }]]);
+  const text = notify.researchNotificationText({ reference: 'abcdef0123456789', audience: 'beauty', surveyVersion: 'beauty-v1', answers: validBeautyAnswers(), texts: null, detail: null, privacyVersion: BEAUTY_PRIVACY, acquiredAt: new Date('2026-12-28T10:00:00Z') });
+  assert.match(text, /survey beauty \(beauty-v1\)/);
+  assert.match(text, /Postazioni parrucchiere/);
+});
+
+test('beauty: migration additiva ed export dei circoli senza dati beauty', () => {
+  const sql = fs.readFileSync('supabase/migrations/20261227200000_beauty_survey_v1.sql', 'utf8');
+  assert.match(sql, /c\.privacy_version <> 'beauty-research-privacy-v1'/);
+  assert.match(sql, /i\.survey = 'circoli'/);
+  assert.match(sql, /revoke all on function public\.research_mark_invite\(text,text\) from public, anon, authenticated/);
+  assert.doesNotMatch(sql, /drop table|truncate|drop column/i);
+  const page = fs.readFileSync('app/ricerca/beauty/informativa/page.tsx', 'utf8');
+  assert.match(page, /BEAUTY_PRIVACY_VERSION/);
+  assert.doesNotMatch(page, /padel|circol/i);
 });

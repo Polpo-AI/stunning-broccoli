@@ -80,6 +80,20 @@ begin
  assert not exists(select 1 from research_private.invite_completions where code='ABCDEFGHJK');
  assert exists(select 1 from research_private.invite_completions where code='7K2M9Q4XAB');
  begin perform public.research_submit_response('giocatori','padel-players-v5','{"sport":["padel"]}',null,null,repeat('0',64),repeat('b',64),repeat('c',64),'18_plus','padel-research-privacy-v6'); raise exception 'unknown privacy should be rejected'; exception when raise_exception then if sqlerrm <> 'invalid_consent' then raise; end if; end;
+ -- Survey beauty: audience, versione e informativa insieme; 12 mesi; fuori dall'export dei circoli; revoca con avviso.
+ select * into r from public.research_submit_response('beauty','beauty-v1','{"role":["owner"]}','{"roleOther":"x"}',null,repeat('ab',32),repeat('b',64),repeat('ac',32),'not_collected','beauty-research-privacy-v1'); assert r.code='accepted';
+ assert (select expires_at = acquired_at + interval '12 months' and survey_type='beauty' from research_private.survey_responses where id=r.response_id);
+ begin perform public.research_submit_response('beauty','beauty-v1','{}',null,null,repeat('ad',32),repeat('b',64),repeat('ac',32),'not_collected','padel-research-privacy-v5'); raise exception 'beauty with padel notice should be rejected'; exception when raise_exception then if sqlerrm <> 'invalid_consent' then raise; end if; end;
+ begin perform public.research_submit_response('circoli','padel-clubs-v6','{}',null,null,repeat('ad',32),repeat('b',64),repeat('ac',32),'not_collected','beauty-research-privacy-v1'); raise exception 'clubs with beauty notice should be rejected'; exception when raise_exception then if sqlerrm <> 'invalid_consent' then raise; end if; end;
+ begin perform public.research_submit_response('beauty','padel-clubs-v6','{}',null,null,repeat('ad',32),repeat('b',64),repeat('ac',32),'not_collected','beauty-research-privacy-v1'); raise exception 'beauty with clubs version should be rejected'; exception when raise_exception then if sqlerrm <> 'invalid_consent' then raise; end if; end;
+ select * into r from public.research_submit_response('circoli','padel-clubs-v6','{"role":["owner"]}',null,null,repeat('ae',32),repeat('b',64),repeat('ac',32),'not_collected','padel-research-privacy-v5'); assert r.code='accepted';
+ select * into r from public.research_submit_club_contact('salone@example.test',null,null,true,false,'beauty-research-privacy-v1',repeat('af',32),repeat('f',64),repeat('ac',32),'18_plus','Salone prova','Mattina'); assert r.code='accepted';
+ select * into r from public.research_submit_invite_contact('BCDEFGHJKM',null,'beauty-research-privacy-v1',repeat('ba',32),repeat('f',64),repeat('ac',32),'18_plus'); assert r.code='accepted';
+ assert public.research_mark_invite('BCDEFGHJKM','beauty');
+ assert (select survey='beauty' from research_private.invite_completions where code='BCDEFGHJKM');
+ assert (select survey='circoli' from research_private.invite_completions where code='7K2M9Q4XAB');
+ assert (select x->'completed_invites' = '["7K2M9Q4XAB"]'::jsonb and x::text not like '%Salone%' and x::text not like '%BCDEFGHJKM%' from (select public.research_club_contacts_for_hub() x) t);
+ select * into w from public.research_withdraw('response',repeat('ab',32),repeat('bc',32)); assert w.code='revoked' and w.email_notified;
 end $$;
 set local role anon;
 do $$ begin

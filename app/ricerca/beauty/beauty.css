@@ -1,0 +1,22 @@
+/* Survey beauty: stesso stile della survey circoli (club.css), senza la foto del campo da padel.
+   Vale solo con .research--beauty, che Survey mette insieme a .research--club. */
+.research--aurora.research--club.research--beauty::before {
+  background:
+    radial-gradient(60% 50% at 12% 88%, rgb(79 224 255 / .16), transparent 70%),
+    radial-gradient(55% 55% at 88% 92%, rgb(238 113 198 / .2), transparent 70%),
+    linear-gradient(160deg, #0b1130, #15123a 55%, #0a1a33);
+}
+.research--aurora.research--club.research--beauty::after {
+  background: radial-gradient(70% 60% at 95% 0%, rgb(76 45 130 / .45), transparent 70%);
+}
+
+/* Domanda 3a: cinque fasce per riga */
+.research--aurora.research--club.research--beauty .research-field:has(legend:not(.sr-only)) .research-options { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.45fr); gap: 8px; }
+.research--aurora.research--club.research--beauty .research-field:has(legend:not(.sr-only)) .research-option { gap: 8px; padding: 12px 10px; font-size: 15px; }
+.research--aurora.research--club.research--beauty .research-field:has(legend:not(.sr-only)) .research-option.is-selected { padding: 11px 9px; }
+.research--aurora.research--club.research--beauty .research-field:has(legend:not(.sr-only)) .research-option input { width: 18px; height: 18px; }
+@media (max-width: 700px) {
+  .research--aurora.research--club.research--beauty .research-field:has(legend:not(.sr-only)) .research-options { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .research--aurora.research--club.research--beauty .research-field:has(legend:not(.sr-only)) .research-option { grid-column: span 2; }
+  .research--aurora.research--club.research--beauty .research-field:has(legend:not(.sr-only)) .research-option:nth-child(n+4) { grid-column: span 3; }
+}

@@ -1,4 +1,4 @@
-export type Audience = 'giocatori' | 'circoli';
+export type Audience = 'giocatori' | 'circoli' | 'beauty';
 export type Answers = Record<string, string[]>;
 /** Optional free-text answers, stored apart from the closed answers and never in the aggregate view. */
 export type Texts = Record<string, string>;
@@ -15,6 +15,8 @@ export const startScreen = (_audience: Audience): 'intro' | 'questions' => 'ques
 export const showsQuestionCount = (audience: Audience) => audience !== 'giocatori';
 /** Players see a bare progress bar (no number) on the first 11 questions only; clubs see count and percentage. */
 export const PLAYER_PROGRESS_STEPS = 11;
+/** Numbered questions shown as "Domanda X di N"; conditional ones (03a, 04a, 05a) keep the number of their parent. */
+export const numberedQuestions = (audience: Audience) => audience === 'beauty' ? 10 : 9;
 /**
  * Clubs: the bar and the percentage grow faster on the first questions and slower towards the end,
  * so the start feels quick. It never reads 100% before the review; "Domanda X di 9" stays exact.
@@ -29,7 +31,7 @@ export function progressFor(audience: Audience, step: number, total: number): { 
   if (step >= PLAYER_PROGRESS_STEPS) return null;
   return { value: step, max: PLAYER_PROGRESS_STEPS, label: false };
 }
-export const SURVEY_VERSIONS: Record<Audience, string> = { giocatori: 'padel-players-v5', circoli: 'padel-clubs-v6' };
+export const SURVEY_VERSIONS: Record<Audience, string> = { giocatori: 'padel-players-v5', circoli: 'padel-clubs-v6', beauty: 'beauty-v1' };
 export const surveyVersion = (audience: Audience) => SURVEY_VERSIONS[audience];
 /** Free text attached to an "Altro" option is stored under `<fieldId>Other`. */
 export const otherTextId = (fieldId: string) => `${fieldId}Other`;
@@ -62,12 +64,40 @@ export function updateAnswer(answers: Answers, id: string, values: string[]): An
     for (const sport of ['tennis', 'padel', 'pickleball']) if (!values.includes(sport)) delete next['courts_' + sport];
   }
   if (id === 'requestChannel' && values[0] !== 'platform') delete next.requestPlatform;
-  if (id === 'bookingTool' && values[0] !== 'platform') delete next.toolPlatform;
+  if (id === 'bookingTool' && !['platform', 'software'].includes(values[0])) delete next.toolPlatform;
+  // Beauty: 3a follows the kinds of business, 10 only concerns late cancellations and no-shows.
+  if (id === 'businessTypes') for (const [type] of BEAUTY_STATIONS) if (!values.includes(type)) delete next['stations_' + type];
+  if (id === 'issues' && !values.some(value => BEAUTY_MISSED.includes(value))) delete next.unfilled;
   // Q09 asks about the consequences of the Q08 issues it recalls: any change to that set needs a fresh answer.
   if (id === 'issues' && [...(answers.issues ?? [])].sort().join() !== [...values].sort().join()) delete next.consequences;
   return next;
 }
+/** Beauty 3a: one row per kind of business chosen at question 2. */
+const BEAUTY_STATIONS: [string, string][] = [['beauty_center', 'Cabine per trattamenti estetici'], ['hair_salon', 'Postazioni parrucchiere / barbiere'], ['nail_salon', 'Postazioni manicure / pedicure'], ['massage_center', 'Cabine per massaggi'], ['other', 'Altre postazioni']];
+const BEAUTY_MISSED = ['late_cancellations', 'no_show'];
+const BEAUTY_PLATFORMS = ['treatwell|Treatwell', 'fresha|Fresha', 'booksy|Booksy', 'uala|Uala'];
+/** Beauty survey: text of «PolpoAI_Survey_Breve_Beauty_v03», plus «Nessuno» (3) and «Nessuno di questi» (8). */
+function beautyQuestions(answers: Answers): Question[] {
+  const stations = BEAUTY_STATIONS.filter(([type]) => answers.businessTypes?.includes(type));
+  const issues = answers.issues ?? [];
+  return [
+    { number: '01', title: 'Quale ruolo ricopri nell’attività?', hint: '', fields: [field('role', '', ['owner|Titolare / socio / responsabile dell’attività', 'reception|Segreteria / reception', 'beautician|Estetista', 'hairdresser|Parrucchiere/a', 'other|Altro (specificare)'], { other: 'other' })] },
+    { number: '02', title: 'Quale tipologia di attività svolgete?', hint: '', fields: [field('businessTypes', '', ['beauty_center|Centro estetico', 'hair_salon|Salone di parrucchieri / barbiere', 'nail_salon|Centro unghie (Nail Salon)', 'massage_center|Centro massaggi', 'other|Altro (specificare)'], { multi: true, other: 'other' })] },
+    { number: '03', title: 'Quanti dipendenti lavorano nella vostra attività?', hint: 'Non contare titolari e soci.', fields: [field('employees', '', ['zero|Nessuno', '1_3|1–3', '4_6|4–6', '7_10|7–10', 'more_10|Più di 10'])] },
+    ...(stations.length ? [{ number: '03a', title: 'Quante postazioni di lavoro sono disponibili nella vostra attività?', hint: 'Seleziona una fascia per ogni riga per continuare.', fields: stations.map(([type, label]) => field('stations_' + type, label, ['zero|0', '1_3|1–3', '4_6|4–6', '7_10|7–10', 'more_10|Più di 10'])) }] : []),
+    { number: '04', title: 'Da quale canale arriva il maggior numero di richieste di appuntamento?', hint: '', fields: [field('requestChannel', '', ['phone|Telefono', 'chat|WhatsApp / altre chat', 'social|Social network (Instagram / Facebook)', 'own_web|Sito o app dell’attività', 'platform|Piattaforma esterna di prenotazione', 'in_person|Di persona', 'other|Altro (specificare)'], { other: 'other' })] },
+    ...(answers.requestChannel?.[0] === 'platform' ? [{ number: '04a', title: 'Quale piattaforma?', hint: '', fields: [field('requestPlatform', '', [...BEAUTY_PLATFORMS, 'other|Altra piattaforma (specificare)'], { other: 'other' })] }] : []),
+    { number: '05', title: 'Quale strumento usate principalmente per registrare gli appuntamenti?', hint: '', fields: [field('bookingTool', '', ['software|Software gestionale', 'platform|Piattaforma esterna di prenotazione', 'digital|Calendario digitale / foglio di calcolo', 'paper|Agenda cartacea', 'chat|WhatsApp / altre chat (appuntamenti registrati direttamente nelle conversazioni)', 'other|Altro (specificare)'], { other: 'other' })] },
+    ...(['software', 'platform'].includes(answers.bookingTool?.[0] ?? '') ? [{ number: '05a', title: 'Quale gestionale o piattaforma utilizzate?', hint: '', fields: [field('toolPlatform', '', [...BEAUTY_PLATFORMS, 'other|Altro (specificare)'], { other: 'other' })] }] : []),
+    { number: '06', title: 'Per quali altre attività usate questo strumento?', hint: '', fields: [field('activities', '', ['client_records|Gestione delle schede clienti', 'service_history|Storico dei servizi effettuati', 'reminders|Invio di conferme e promemoria', 'staff_availability|Gestione delle disponibilità del personale', 'waiting_lists|Gestione delle liste d’attesa', 'packages|Gestione di pacchetti e abbonamenti', 'payments|Pagamenti e incassi', 'other|Altro (specificare)', 'none|Nessun’altra attività'], { multi: true, other: 'other', exclusive: ['none'] })] },
+    { number: '07', title: 'Quale canale ha portato più nuovi clienti negli ultimi 12 mesi?', hint: '', fields: [field('acquisition', '', ['referral|Passaparola / amici', 'web|Ricerca web / mappe', 'social|Social network', 'platforms|Piattaforma esterna di prenotazione', 'events|Eventi promozionali', 'other|Altro (specificare)', 'unknown|Non so'], { other: 'other' })] },
+    { number: '08', title: 'Quali di questi problemi si sono verificati negli ultimi 3 mesi?', hint: '', fields: [field('issues', '', ['unanswered|Richieste di appuntamento rimaste senza risposta', 'interruptions|Interruzioni del servizio per rispondere ad altri clienti', 'overlaps|Sovrapposizioni o errori di orario', 'repeated_contacts|Numerosi messaggi o telefonate per concordare un appuntamento', 'staff_coordination|Difficoltà nel coordinare le disponibilità del personale', 'service_delays|Ritardo nell’erogazione dei servizi', 'late_cancellations|Cancellazioni con meno di 24 ore di preavviso', 'no_show|Clienti che non si sono presentati all’appuntamento', 'incomplete_info|Informazioni incomplete o errate sul servizio richiesto', 'other|Altro (specificare)', 'none|Nessuno di questi'], { multi: true, other: 'other', exclusive: ['none'] })] },
+    ...(issues.some(issue => issue !== 'none') ? [{ number: '09', title: 'Pensando alle situazioni indicate nella domanda precedente, quali conseguenze si sono verificate per la vostra attività?', hint: '', fields: [field('consequences', '', ['staff_time|Il personale ha dovuto dedicare più tempo alla gestione degli appuntamenti', 'unused|Alcuni orari sono rimasti inutilizzati', 'lost_booking|Alcune richieste non si sono trasformate in appuntamenti', 'knock_on_delays|Si sono verificati ritardi negli appuntamenti successivi', 'overtime|È stato necessario prolungare l’orario di lavoro', 'complaint|Reclami o insoddisfazione dei clienti', 'other|Altro (specificare)', 'none|Nessuna conseguenza rilevante'], { multi: true, other: 'other', exclusive: ['none'] })] }] : []),
+    ...(issues.some(issue => BEAUTY_MISSED.includes(issue)) ? [{ number: '10', title: 'Negli ultimi 30 giorni, quanti appuntamenti non siete riusciti a sostituire con altre prenotazioni a seguito di cancellazioni o di clienti che non si sono presentati?', hint: '', fields: [field('unfilled', '', ['none|Nessuno', '1_2|1–2', '3_5|3–5', 'more_5|Più di 5', 'unknown|Non so'])] }] : []),
+  ];
+}
 export function questions(audience: Audience, answers: Answers): Question[] {
+  if (audience === 'beauty') return beautyQuestions(answers);
   if (audience === 'giocatori') {
     const sport = field('sport', 'Sport praticato negli ultimi 3 mesi', ['padel|Padel', 'tennis|Tennis', 'no|No'], { multi: true, exclusive: ['no'] });
     const sportHint = 'Considera sia le partite sia le lezioni. Puoi selezionare più risposte.';
@@ -169,6 +199,6 @@ export function validAnswerSet(audience: Audience, answers: unknown, detail?: un
     }
   }
   if (detail !== undefined) return false;
-  if (audience === 'circoli' && textSlots(audience, validInput).some(slot => !Object.hasOwn(texts ?? {}, slot.id))) return false;
+  if (audience !== 'giocatori' && textSlots(audience, validInput).some(slot => !Object.hasOwn(texts ?? {}, slot.id))) return false;
   return true;
 }
