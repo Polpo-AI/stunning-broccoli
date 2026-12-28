@@ -643,6 +643,12 @@ test('export recapiti circoli per Team Hub: token, campi e errori', async () => 
   assert.deepEqual(await ok.json(), { contacts: [contact], completed_invites: [], generated_at: '2026-12-17T03:00:00Z' });
   assert.deepEqual(calls, [['research_club_contacts_for_hub', {}]]);
   assert.equal((await hub.exportClubContacts(req('Bearer ' + secret), secret, null)).status, 503);
+  // ?survey=beauty legge solo l'elenco beauty; un valore sconosciuto non ricade mai sui circoli.
+  const beauty = q => new Request('https://polpo-ai.com/api/internal/research-club-contacts?survey=' + q, { headers: { Authorization: 'Bearer ' + secret } });
+  assert.equal((await hub.exportClubContacts(beauty('beauty'), secret, store)).status, 200);
+  assert.deepEqual(calls.at(-1), ['research_beauty_contacts_for_hub', {}]);
+  assert.equal((await hub.exportClubContacts(beauty('altro'), secret, store)).status, 400);
+  assert.equal(calls.length, 2);
   const broken = { rpc: async () => { throw new Error('boom'); } };
   assert.equal((await hub.exportClubContacts(req('Bearer ' + secret), secret, broken)).status, 503);
   const sql = fs.readFileSync('supabase/migrations/20261217030000_research_club_contacts_for_hub.sql', 'utf8');
