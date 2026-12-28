@@ -93,6 +93,10 @@ begin
  assert (select survey='beauty' from research_private.invite_completions where code='BCDEFGHJKM');
  assert (select survey='circoli' from research_private.invite_completions where code='7K2M9Q4XAB');
  assert (select x->'completed_invites' = '["7K2M9Q4XAB"]'::jsonb and x::text not like '%Salone%' and x::text not like '%BCDEFGHJKM%' from (select public.research_club_contacts_for_hub() x) t);
+ -- Export beauty per Team Hub: solo beauty, senza risposte; la revoca del recapito lo toglie e lascia il codice compilato.
+ assert (select x->'completed_invites' = '["BCDEFGHJKM"]'::jsonb and jsonb_array_length(x->'contacts')=2 and x->'contacts' @> '[{"club_name":"Salone prova"},{"invite_code":"BCDEFGHJKM"}]' and x::text not like '%7K2M9Q4XAB%' and x::text not like '%owner%' from (select public.research_beauty_contacts_for_hub() x) t);
+ perform public.research_withdraw('contact',repeat('ba',32),repeat('bc',32));
+ assert (select x->'completed_invites' = '["BCDEFGHJKM"]'::jsonb and jsonb_array_length(x->'contacts')=1 from (select public.research_beauty_contacts_for_hub() x) t);
  select * into w from public.research_withdraw('response',repeat('ab',32),repeat('bc',32)); assert w.code='revoked' and w.email_notified;
 end $$;
 set local role anon;
@@ -100,6 +104,7 @@ do $$ begin
  begin perform public.research_withdraw('response',repeat('a',64),repeat('d',64)); raise exception 'anon should be denied'; exception when insufficient_privilege then null; end;
  begin perform 1 from research_private.survey_responses; raise exception 'anon should be denied'; exception when insufficient_privilege then null; end;
  begin perform public.research_mark_invite('7K2M9Q4XAB'); raise exception 'anon should be denied'; exception when insufficient_privilege then null; end;
+ begin perform public.research_beauty_contacts_for_hub(); raise exception 'anon should be denied'; exception when insufficient_privilege then null; end;
  begin perform public.research_club_contacts_for_hub(); raise exception 'anon should be denied'; exception when insufficient_privilege then null; end;
 end $$;
 rollback;

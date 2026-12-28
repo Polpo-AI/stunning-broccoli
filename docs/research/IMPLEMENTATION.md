@@ -76,7 +76,7 @@ Nessuna singola build o test locale rende la raccolta pronta o autorizzata.
 
 ## Recapiti dei circoli verso Team Hub (Polpo-AI/team #195)
 
-`GET /api/internal/research-club-contacts` restituisce a Team Hub, e solo con `Authorization: Bearer $RESEARCH_HUB_EXPORT_SECRET` (almeno 32 caratteri, uguale nei secret di Team Hub), i recapiti dei **circoli** con consenso di ricontatto per la ricerca attivo e non scaduto: id, circolo, nominativo, email, telefono, `acquired_at`. Non espone risposte, consensi marketing né hash. Le revoche e le scadenze fanno sparire il recapito dall'elenco, e Team Hub toglie i dati dalla riga del circolo. Senza la variabile l'endpoint risponde sempre 401. Funzione SQL `public.research_club_contacts_for_hub()`, eseguibile solo da `service_role`.
+`GET /api/internal/research-club-contacts` restituisce a Team Hub, e solo con `Authorization: Bearer $RESEARCH_HUB_EXPORT_SECRET` (almeno 32 caratteri, uguale nei secret di Team Hub), i recapiti dei **circoli** con consenso di ricontatto per la ricerca attivo e non scaduto: id, circolo, nominativo, email, telefono, `acquired_at`. Non espone risposte, consensi marketing né hash. Le revoche e le scadenze fanno sparire il recapito dall'elenco, e Team Hub toglie i dati dalla riga del circolo. Senza la variabile l'endpoint risponde sempre 401. Funzione SQL `public.research_club_contacts_for_hub()`, eseguibile solo da `service_role`. Con `?survey=beauty` lo stesso endpoint restituisce i recapiti e i codici compilati della survey beauty (`public.research_beauty_contacts_for_hub()`): i due elenchi non si mescolano mai.
 
 ## Survey beauty (`/ricerca/beauty`)
 

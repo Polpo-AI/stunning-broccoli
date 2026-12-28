@@ -14,10 +14,14 @@ export function hubAuthorized(request: Request, secret: string) {
 
 export async function exportClubContacts(request: Request, secret: string, store: Store | null) {
   if (!hubAuthorized(request, secret)) return Response.json({ code: 'unauthorized' }, { status: 401, headers });
+  // ?survey=beauty: foglio delle attività beauty. Senza parametro restano i circoli, come prima.
+  const survey = new URL(request.url).searchParams.get('survey') ?? 'circoli';
+  const rpc = survey === 'beauty' ? 'research_beauty_contacts_for_hub' : survey === 'circoli' ? 'research_club_contacts_for_hub' : null;
+  if (!rpc) return Response.json({ code: 'invalid_survey' }, { status: 400, headers });
   if (!store) return Response.json({ code: 'storage_unavailable' }, { status: 503, headers });
   try {
     // completed_invites: codici dei circoli che hanno compilato (team#195), senza risposte né date precise.
-    const data = await store.rpc<{ contacts: HubContact[]; completed_invites?: string[]; generated_at: string }>('research_club_contacts_for_hub', {});
+    const data = await store.rpc<{ contacts: HubContact[]; completed_invites?: string[]; generated_at: string }>(rpc, {});
     if (!data || !Array.isArray(data.contacts)) throw new Error('storage');
     const completed = Array.isArray(data.completed_invites) ? data.completed_invites : [];
     return Response.json({ contacts: data.contacts, completed_invites: completed, generated_at: data.generated_at }, { headers });
